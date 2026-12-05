@@ -1,0 +1,101 @@
+{
+  "systems": {
+    "name": "Arjun Mehta",
+    "email": "arjun.mehta@example.edu",
+    "headline": "Final-year CS undergrad building Linux container runtimes, eBPF tracers, and high-throughput Go/SQLite services.",
+    "education": [
+      "B.Tech Computer Science, NIT Surathkal (2023-2027)"
+    ],
+    "companies": [
+      "FOSSEE Systems Lab (Summer Research Intern)"
+    ],
+    "skills": [
+      "Go",
+      "C",
+      "C++",
+      "Linux",
+      "eBPF",
+      "Docker",
+      "Kubernetes",
+      "SQLite",
+      "MQTT",
+      "PostgreSQL",
+      "Security",
+      "OpenTelemetry"
+    ],
+    "projects": [
+      {
+        "name": "cbox-runtime",
+        "summary": "Minimal OCI-compatible container runtime written in Go and C using Linux namespaces, cgroups v2, and pivot_root isolation.",
+        "tech": ["Go", "C", "Linux", "Docker"]
+      },
+      {
+        "name": "walwatch-ebpf",
+        "summary": "Low-overhead syscall and MQTT packet tracer in eBPF + Go streaming telemetry into an embedded SQLite WAL store.",
+        "tech": ["Go", "eBPF", "SQLite", "MQTT", "OpenTelemetry"]
+      }
+    ],
+    "interests": [
+      "DevTools & Infra",
+      "Cybersecurity",
+      "DeepTech/Data",
+      "Systems Engineering",
+      "Open Source"
+    ],
+    "target_roles": [
+      "Systems Engineering Intern",
+      "Backend / Infrastructure Intern",
+      "Security Engineering Intern"
+    ],
+    "raw_text": "Arjun Mehta\nB.Tech Computer Science, NIT Surathkal (2023-2027)\nExperience: FOSSEE Systems Lab - Summer Research Intern, built embedded Linux telemetry collector in Go and C.\nSkills: Go, C, C++, Linux namespaces, cgroups v2, eBPF, Docker, Kubernetes, SQLite WAL, MQTT, PostgreSQL, Security, OpenTelemetry.\nProjects:\n1. cbox-runtime: Minimal OCI-compatible container runtime written in Go and C using Linux namespaces, cgroups v2, and pivot_root isolation.\n2. walwatch-ebpf: Low-overhead syscall and MQTT packet tracer in eBPF + Go streaming telemetry into an embedded SQLite WAL store.\nInterests: DevTools & Infra, Cybersecurity, Systems Engineering, Open Source."
+  },
+  "fullstack": {
+    "name": "Riya Nair",
+    "email": "riya.nair@example.edu",
+    "headline": "Full-stack & AI product builder shipping TypeScript/SvelteKit apps, FastAPI RAG backends, and developer tools.",
+    "education": [
+      "B.E. Computer Science, BITS Pilani Hyderabad (2023-2027)"
+    ],
+    "companies": [
+      "Postman Student Expert / Campus Product Intern"
+    ],
+    "skills": [
+      "TypeScript",
+      "React",
+      "SvelteKit",
+      "Node.js",
+      "Python",
+      "FastAPI",
+      "PostgreSQL",
+      "Redis",
+      "RAG",
+      "LLM Agents",
+      "REST",
+      "GraphQL"
+    ],
+    "projects": [
+      {
+        "name": "docgraph-rag",
+        "summary": "Developer docs copilot built with Python FastAPI, PostgreSQL pgvector RAG pipelines, and a TypeScript React workbench.",
+        "tech": ["Python", "FastAPI", "PostgreSQL", "RAG", "TypeScript", "React"]
+      },
+      {
+        "name": "agent-flow-studio",
+        "summary": "Visual tool-calling workflow builder in TypeScript, SvelteKit, and Node.js orchestrating OAuth API integrations for LLM agents.",
+        "tech": ["TypeScript", "SvelteKit", "Node.js", "LLM Agents", "REST"]
+      }
+    ],
+    "interests": [
+      "AI Systems",
+      "DevTools & Infra",
+      "Developer Experience",
+      "Product Engineering"
+    ],
+    "target_roles": [
+      "Full-Stack Engineering Intern",
+      "AI Product Engineering Intern",
+      "Frontend / Developer Tools Intern"
+    ],
+    "raw_text": "Riya Nair\nB.E. Computer Science, BITS Pilani Hyderabad (2023-2027)\nExperience: Campus Product Intern building API testing workflows and React developer portals.\nSkills: TypeScript, React, SvelteKit, Node.js, Python, FastAPI, PostgreSQL, Redis, RAG, LLM Agents, REST, GraphQL.\nProjects:\n1. docgraph-rag: Developer docs copilot built with Python FastAPI, PostgreSQL pgvector RAG pipelines, and a TypeScript React workbench.\n2. agent-flow-studio: Visual tool-calling workflow builder in TypeScript, SvelteKit, and Node.js orchestrating OAuth API integrations for LLM agents.\nInterests: AI Systems, DevTools & Infra, Developer Experience."
+  }
+}

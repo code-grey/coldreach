@@ -1,0 +1,884 @@
+[
+  {
+    "id": "st_signoz",
+    "name": "SigNoz",
+    "domain": "signoz.io",
+    "website_url": "https://signoz.io",
+    "stage": "Seed / Growth",
+    "city": "Bengaluru / San Francisco",
+    "sector": "DevTools & Infra",
+    "stack": ["Go", "ClickHouse", "OpenTelemetry", "React", "TypeScript", "Docker", "Kubernetes"],
+    "summary": "Open-source Datadog alternative built natively on OpenTelemetry and ClickHouse for logs, metrics, and distributed traces.",
+    "source_url": "https://github.com/SigNoz/signoz",
+    "founders": [
+      {
+        "id": "f_signoz_pranay",
+        "name": "Pranay Prateek",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "https://www.linkedin.com/in/pranay01/",
+        "github_handle": "pranay01",
+        "education": "IIT Madras",
+        "past_companies": ["Microsoft"],
+        "hooks": [
+          "Built SigNoz open-source observability in Go and ClickHouse as a lightweight OpenTelemetry-native Datadog alternative",
+          "Scaled an active GitHub developer community around unified logs, metrics, and traces ingestion"
+        ],
+        "email_pattern": "first@signoz.io"
+      },
+      {
+        "id": "f_signoz_ankit",
+        "name": "Ankit Nayan",
+        "role": "Co-Founder & CTO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Delhi",
+        "past_companies": ["Citi", "TapDiscover", "Giift"],
+        "hooks": [
+          "Architected high-throughput OpenTelemetry ingestion pipelines backed by ClickHouse columnar storage",
+          "Engineered query optimization and trace aggregation layers for low-latency APM dashboards"
+        ],
+        "email_pattern": "first@signoz.io"
+      }
+    ]
+  },
+  {
+    "id": "st_last9",
+    "name": "Last9",
+    "domain": "last9.io",
+    "website_url": "https://last9.io",
+    "stage": "Series A",
+    "city": "Bengaluru / San Francisco",
+    "sector": "DevTools & Infra",
+    "stack": ["Go", "Rust", "ClickHouse", "Prometheus", "OpenTelemetry", "Kubernetes"],
+    "summary": "High-cardinality telemetry data warehouse and SRE reliability platform for managing metrics, logs, traces, and SLOs at scale.",
+    "source_url": "https://github.com/last9",
+    "founders": [
+      {
+        "id": "f_last9_nishant",
+        "name": "Nishant Modak",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "Pune Institute of Computer Technology",
+        "past_companies": ["IBM", "Persistent Systems", "Trusting Social"],
+        "hooks": [
+          "Built Last9 to tame high-cardinality telemetry metrics and SLO tracking without cardinality explosions",
+          "Combines streaming aggregation with cost-predictable OpenTelemetry ingestion for production SRE teams"
+        ],
+        "email_pattern": "first@last9.io"
+      },
+      {
+        "id": "f_last9_piyush",
+        "name": "Piyush Verma",
+        "role": "Co-Founder & CTO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "Systems Engineering",
+        "past_companies": ["DataStax", "Gojek", "Trusting Social"],
+        "hooks": [
+          "Led managed cloud infrastructure at DataStax and SRE architecture at Gojek before building Last9",
+          "Focuses on low-latency Rust and Go telemetry pipelines handling millions of time-series metrics"
+        ],
+        "email_pattern": "first@last9.io"
+      }
+    ]
+  },
+  {
+    "id": "st_devtron",
+    "name": "Devtron",
+    "domain": "devtron.ai",
+    "website_url": "https://devtron.ai",
+    "stage": "Growth",
+    "city": "Gurgaon / New Delhi",
+    "sector": "DevTools & Infra",
+    "stack": ["Go", "Kubernetes", "Helm", "Docker", "React", "TypeScript", "PostgreSQL"],
+    "summary": "Open-source Kubernetes software delivery and workflow orchestration platform unifying CI/CD, GitOps, security scanning, and cost visibility.",
+    "source_url": "https://github.com/devtron-labs/devtron",
+    "founders": [
+      {
+        "id": "f_devtron_prashant",
+        "name": "Prashant Ghildiyal",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "pghildiy",
+        "education": "Engineering",
+        "past_companies": ["Devtron Labs"],
+        "hooks": [
+          "Created devtron-labs/devtron to unify Kubernetes Helm deployments, GitOps, and CI/CD pipelines in Go",
+          "Designed RBAC, policy enforcement, and multi-cluster observability workflows for platform engineering teams"
+        ],
+        "email_pattern": "first@devtron.ai"
+      }
+    ]
+  },
+  {
+    "id": "st_keploy",
+    "name": "Keploy",
+    "domain": "keploy.io",
+    "website_url": "https://keploy.io",
+    "stage": "Seed",
+    "city": "Bengaluru / Remote",
+    "sector": "DevTools & Infra",
+    "stack": ["Go", "eBPF", "Docker", "Kubernetes", "Linux", "TypeScript"],
+    "summary": "Open-source eBPF-powered API testing platform that records network traffic to auto-generate test cases and dependency mocks.",
+    "source_url": "https://github.com/keploy/keploy",
+    "founders": [
+      {
+        "id": "f_keploy_shubham",
+        "name": "Shubham Jain",
+        "role": "Co-Founder",
+        "linkedin_url": "",
+        "github_handle": "slayerjain",
+        "education": "Engineering",
+        "past_companies": ["Keploy"],
+        "hooks": [
+          "Built Keploy in Go using eBPF kernel hooks to capture real API calls and DB queries without code changes",
+          "Turns live microservice traffic into deterministic replayable integration tests and data mocks"
+        ],
+        "email_pattern": "first@keploy.io"
+      }
+    ]
+  },
+  {
+    "id": "st_hasura",
+    "name": "Hasura",
+    "domain": "hasura.io",
+    "website_url": "https://hasura.io",
+    "stage": "Series C",
+    "city": "Bengaluru / San Francisco",
+    "sector": "DevTools & Infra",
+    "stack": ["Haskell", "Go", "GraphQL", "PostgreSQL", "Docker", "TypeScript"],
+    "summary": "Instant GraphQL and semantic data access engine turning databases and APIs into unified, auth-enforced data layers and PromptQL agents.",
+    "source_url": "https://github.com/hasura/graphql-engine",
+    "founders": [
+      {
+        "id": "f_hasura_tanmai",
+        "name": "Tanmai Gopal",
+        "role": "Co-Founder",
+        "linkedin_url": "",
+        "github_handle": "coco98",
+        "education": "IIT Madras",
+        "past_companies": ["IMAD", "Hasura"],
+        "hooks": [
+          "Co-created Hasura GraphQL Engine compiling GraphQL queries directly into optimized SQL execution plans",
+          "Now building PromptQL to bring deterministic, verifiable natural-language querying over enterprise data"
+        ],
+        "email_pattern": "first@hasura.io"
+      }
+    ]
+  },
+  {
+    "id": "st_ente",
+    "name": "Ente",
+    "domain": "ente.io",
+    "website_url": "https://ente.io",
+    "stage": "Bootstrapped",
+    "city": "Bengaluru / Remote",
+    "sector": "DevTools & Infra",
+    "stack": ["Go", "Rust", "Flutter", "Libsodium", "PostgreSQL", "S3", "TypeScript"],
+    "summary": "Open-source, end-to-end encrypted cloud storage and 2FA authenticator engineered with zero-knowledge cryptography.",
+    "source_url": "https://github.com/ente-io/ente",
+    "founders": [
+      {
+        "id": "f_ente_vishnu",
+        "name": "Vishnu Mohandas",
+        "role": "Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "BIT Mesra",
+        "past_companies": ["Google", "Zeta", "Directi"],
+        "hooks": [
+          "Left Google Zurich serving infrastructure to build an open-source, zero-knowledge encrypted alternative to Google Photos",
+          "Ships verifiable client-side Libsodium encryption paired with a clean Go backend and S3-compatible storage"
+        ],
+        "email_pattern": "first@ente.io"
+      }
+    ]
+  },
+  {
+    "id": "st_appsmith",
+    "name": "Appsmith",
+    "domain": "appsmith.com",
+    "website_url": "https://www.appsmith.com",
+    "stage": "Series B",
+    "city": "Bengaluru / San Francisco",
+    "sector": "DevTools & Infra",
+    "stack": ["TypeScript", "React", "Java", "Spring Boot", "MongoDB", "Docker", "PostgreSQL"],
+    "summary": "Open-source developer platform for building internal dashboards, admin panels, and database workflows with JavaScript bindings.",
+    "source_url": "https://github.com/appsmithorg/appsmith",
+    "founders": [
+      {
+        "id": "f_appsmith_abhishek",
+        "name": "Abhishek Nayak",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "BITS Pilani",
+        "past_companies": ["Razorpay", "Ezetap", "Bloomberg", "Accel"],
+        "hooks": [
+          "Built appsmithorg/appsmith into a widely adopted open-source internal tool builder backed by YC and Accel",
+          "Combines React canvas state reactivity with sandboxed JS execution and native SQL/REST connectors"
+        ],
+        "email_pattern": "first@appsmith.com"
+      }
+    ]
+  },
+  {
+    "id": "st_hoppscotch",
+    "name": "Hoppscotch",
+    "domain": "hoppscotch.io",
+    "website_url": "https://hoppscotch.io",
+    "stage": "Seed",
+    "city": "Kochi / Bengaluru",
+    "sector": "DevTools & Infra",
+    "stack": ["TypeScript", "Vue", "Rust", "Tauri", "PostgreSQL", "GraphQL", "REST"],
+    "summary": "Lightweight, open-source API development ecosystem supporting REST, GraphQL, WebSockets, and local-first desktop execution.",
+    "source_url": "https://github.com/hoppscotch/hoppscotch",
+    "founders": [
+      {
+        "id": "f_hoppscotch_liyas",
+        "name": "Liyas Thomas",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "Self-taught Engineer",
+        "past_companies": ["Appwrite", "Buy Me A Coffee"],
+        "hooks": [
+          "Created Hoppscotch as a fast, browser-first open-source Postman alternative with 65k+ GitHub stars",
+          "Ships a TypeScript + Rust/Tauri desktop client with WebSocket, GraphQL, and self-hosted team sync"
+        ],
+        "email_pattern": "first@hoppscotch.io"
+      }
+    ]
+  },
+  {
+    "id": "st_tooljet",
+    "name": "ToolJet",
+    "domain": "tooljet.com",
+    "website_url": "https://tooljet.com",
+    "stage": "Series A",
+    "city": "Bengaluru / San Francisco",
+    "sector": "DevTools & Infra",
+    "stack": ["TypeScript", "React", "NestJS", "Node.js", "PostgreSQL", "Docker"],
+    "summary": "Open-source low-code and AI-native platform for assembling internal business apps, workflows, and database interfaces.",
+    "source_url": "https://github.com/ToolJet/ToolJet",
+    "founders": [
+      {
+        "id": "f_tooljet_navaneeth",
+        "name": "Navaneeth Padanna Kalathil",
+        "role": "Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "Self-taught Engineer",
+        "past_companies": ["BigBinary", "Kawa Space", "Freshworks"],
+        "hooks": [
+          "Engineered ToolJet with a TypeScript/NestJS + React plugin architecture supporting 50+ data sources",
+          "Added built-in ToolJet Database and AI workflow generation on top of an open-source self-hostable core"
+        ],
+        "email_pattern": "first@tooljet.com"
+      }
+    ]
+  },
+  {
+    "id": "st_chatwoot",
+    "name": "Chatwoot",
+    "domain": "chatwoot.com",
+    "website_url": "https://www.chatwoot.com",
+    "stage": "Growth (YC W21)",
+    "city": "Bengaluru / Remote",
+    "sector": "DevTools & Infra",
+    "stack": ["Ruby on Rails", "TypeScript", "Vue", "PostgreSQL", "Redis", "Docker"],
+    "summary": "Open-source, self-hostable customer engagement suite and omnichannel support inbox built for engineering-led teams.",
+    "source_url": "https://github.com/chatwoot/chatwoot",
+    "founders": [
+      {
+        "id": "f_chatwoot_pranav",
+        "name": "Pranav Raj S",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "pranavrajs",
+        "education": "Engineering",
+        "past_companies": ["Chatwoot"],
+        "hooks": [
+          "Scaled chatwoot/chatwoot from a side project into a YC-backed open-source alternative to Intercom",
+          "Maintains a high-throughput Rails + Vue + Redis omnichannel messaging engine with Captain AI agents"
+        ],
+        "email_pattern": "first@chatwoot.com"
+      }
+    ]
+  },
+  {
+    "id": "st_cloudsek",
+    "name": "CloudSEK",
+    "domain": "cloudsek.com",
+    "website_url": "https://www.cloudsek.com",
+    "stage": "Series B",
+    "city": "Bengaluru",
+    "sector": "Cybersecurity",
+    "stack": ["Python", "Go", "Elasticsearch", "Kafka", "Kubernetes", "Linux", "Threat Intelligence"],
+    "summary": "AI-driven predictive cyber threat intelligence platform monitoring surface, deep, and dark web leak vectors via XVigil.",
+    "source_url": "https://www.cloudsek.com",
+    "founders": [
+      {
+        "id": "f_cloudsek_rahul",
+        "name": "Rahul Sasi",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "Anna University",
+        "past_companies": ["Citrix", "iSIGHT Partners", "Garage4Hackers"],
+        "hooks": [
+          "Built CloudSEK XVigil after leading security research at Citrix and iSIGHT Partners",
+          "Automates continuous attack-surface discovery, dark-web credential scraping, and API leak detection"
+        ],
+        "email_pattern": "first@cloudsek.com"
+      }
+    ]
+  },
+  {
+    "id": "st_sprinto",
+    "name": "Sprinto",
+    "domain": "sprinto.com",
+    "website_url": "https://sprinto.com",
+    "stage": "Series B",
+    "city": "Bengaluru / San Francisco",
+    "sector": "Cybersecurity",
+    "stack": ["TypeScript", "Node.js", "React", "PostgreSQL", "AWS", "Compliance"],
+    "summary": "Automated InfoSec compliance and continuous control-monitoring SaaS for SOC 2, ISO 27001, GDPR, and HIPAA.",
+    "source_url": "https://sprinto.com",
+    "founders": [
+      {
+        "id": "f_sprinto_girish",
+        "name": "Girish Redekar",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Madras",
+        "past_companies": ["Recruiterbox", "ZS Associates", "HSBC"],
+        "hooks": [
+          "Second-time founder after exiting Recruiterbox, now automating continuous cloud security checks at Sprinto",
+          "Connects directly to AWS, GCP, GitHub, and identity providers to collect cryptographic audit evidence"
+        ],
+        "email_pattern": "first@sprinto.com"
+      }
+    ]
+  },
+  {
+    "id": "st_scrut",
+    "name": "Scrut Automation",
+    "domain": "scrut.io",
+    "website_url": "https://www.scrut.io",
+    "stage": "Series A",
+    "city": "Bengaluru",
+    "sector": "Cybersecurity",
+    "stack": ["TypeScript", "Node.js", "Python", "React", "PostgreSQL", "AWS"],
+    "summary": "Risk-first governance, risk, and compliance (GRC) automation platform streamlining cloud security posture and audits.",
+    "source_url": "https://www.scrut.io",
+    "founders": [
+      {
+        "id": "f_scrut_aayush",
+        "name": "Aayush Ghosh Choudhury",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Ropar & ISB",
+        "past_companies": ["McKinsey", "Pando", "BPCL"],
+        "hooks": [
+          "Built Scrut Automation around continuous risk scoring across cloud infrastructure and multi-framework GRC",
+          "Automates vendor risk questionnaires and cloud misconfiguration monitoring for mid-market SaaS teams"
+        ],
+        "email_pattern": "first@scrut.io"
+      }
+    ]
+  },
+  {
+    "id": "st_accuknox",
+    "name": "AccuKnox",
+    "domain": "accuknox.com",
+    "website_url": "https://www.accuknox.com",
+    "stage": "Series A",
+    "city": "Bengaluru / Chennai / San Jose",
+    "sector": "Cybersecurity",
+    "stack": ["Go", "eBPF", "Linux", "Kubernetes", "Docker", "C", "Security"],
+    "summary": "Zero Trust CNAPP and runtime Kubernetes security platform powered by CNCF sandbox project KubeArmor and Linux eBPF/LSM.",
+    "source_url": "https://github.com/kubearmor/KubeArmor",
+    "founders": [
+      {
+        "id": "f_accuknox_rahul",
+        "name": "Rahul Jadhav",
+        "role": "Co-Founder & CTO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "Systems Engineering",
+        "past_companies": ["AccuKnox", "Linux Foundation / CNCF"],
+        "hooks": [
+          "Created KubeArmor using eBPF and Linux Security Modules (AppArmor/SELinux/BPFLSM) for inline container enforcement",
+          "Bridges kernel-level syscall telemetry with Kubernetes zero-trust runtime policy automation"
+        ],
+        "email_pattern": "first@accuknox.com"
+      }
+    ]
+  },
+  {
+    "id": "st_astra",
+    "name": "Astra Security",
+    "domain": "getastra.com",
+    "website_url": "https://www.getastra.com",
+    "stage": "Growth",
+    "city": "New Delhi / Remote",
+    "sector": "Cybersecurity",
+    "stack": ["Python", "Go", "TypeScript", "Docker", "Kubernetes", "AppSec"],
+    "summary": "Continuous penetration testing (PTaaS) and automated web/API vulnerability scanner integrated into CI/CD pipelines.",
+    "source_url": "https://www.getastra.com",
+    "founders": [
+      {
+        "id": "f_astra_shikhil",
+        "name": "Shikhil Sharma",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "NIIT University",
+        "past_companies": ["Czar Securities"],
+        "hooks": [
+          "Replaced static PDF pentest reports with an automated + human-verified continuous DAST scanner",
+          "Runs authenticated API and business-logic vulnerability checks directly inside developer CI workflows"
+        ],
+        "email_pattern": "first@getastra.com"
+      }
+    ]
+  },
+  {
+    "id": "st_safe",
+    "name": "Safe Security",
+    "domain": "safe.security",
+    "website_url": "https://safe.security",
+    "stage": "Growth",
+    "city": "New Delhi / Bengaluru / Palo Alto",
+    "sector": "Cybersecurity",
+    "stack": ["Python", "Go", "React", "AWS", "Kafka", "Security"],
+    "summary": "Autonomous Cyber Risk Management (CRQ) platform ingesting real-time telemetry to quantify enterprise breach likelihood.",
+    "source_url": "https://github.com/Safe-Security",
+    "founders": [
+      {
+        "id": "f_safe_saket",
+        "name": "Saket Modi",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "LNMIIT Jaipur",
+        "past_companies": ["Lucideus"],
+        "hooks": [
+          "Incubated Safe Security (originally Lucideus) at IIT Bombay to turn security posture into real-time financial risk scores",
+          "Aggregates EDR, cloud, and third-party API signals into Bayesian cyber risk quantification models"
+        ],
+        "email_pattern": "first@safe.security"
+      }
+    ]
+  },
+  {
+    "id": "st_sarvam",
+    "name": "Sarvam AI",
+    "domain": "sarvam.ai",
+    "website_url": "https://www.sarvam.ai",
+    "stage": "Series A",
+    "city": "Bengaluru",
+    "sector": "AI Systems",
+    "stack": ["Python", "PyTorch", "CUDA", "FastAPI", "Kubernetes", "LLMs", "Speech AI"],
+    "summary": "India's full-stack sovereign generative AI platform building foundational multilingual models, speech stacks, and voice agents.",
+    "source_url": "https://www.sarvam.ai",
+    "founders": [
+      {
+        "id": "f_sarvam_pratyush",
+        "name": "Pratyush Kumar",
+        "role": "Co-Founder",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Bombay & ETH Zurich",
+        "past_companies": ["IBM Research", "Microsoft Research", "IIT Madras", "AI4Bharat"],
+        "hooks": [
+          "Co-founded AI4Bharat at IIT Madras before building sovereign Indic LLMs and speech models at Sarvam AI",
+          "Optimizes tokenization, ASR/TTS latency, and full-stack agent orchestration across 10+ Indian languages"
+        ],
+        "email_pattern": "first@sarvam.ai"
+      },
+      {
+        "id": "f_sarvam_vivek",
+        "name": "Vivek Raghavan",
+        "role": "Co-Founder",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Delhi & Carnegie Mellon University",
+        "past_companies": ["UIDAI (Aadhaar)", "Synopsys", "Magma Design Automation"],
+        "hooks": [
+          "Architected Aadhaar biometric population-scale infrastructure before co-founding Sarvam AI",
+          "Focuses on sovereign AI infrastructure capable of serving voice and document workflows at national scale"
+        ],
+        "email_pattern": "first@sarvam.ai"
+      }
+    ]
+  },
+  {
+    "id": "st_truefoundry",
+    "name": "TrueFoundry",
+    "domain": "truefoundry.com",
+    "website_url": "https://www.truefoundry.com",
+    "stage": "Series A",
+    "city": "Bengaluru / San Francisco",
+    "sector": "AI Systems",
+    "stack": ["Python", "Go", "Kubernetes", "FastAPI", "Docker", "vLLM", "MLOps"],
+    "summary": "Enterprise AI gateway and Kubernetes-native MLOps deployment platform for running LLMs and agents inside customer VPCs.",
+    "source_url": "https://github.com/truefoundry/trueforge",
+    "founders": [
+      {
+        "id": "f_truefoundry_nikunj",
+        "name": "Nikunj Bajaj",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Kharagpur & UC Berkeley",
+        "past_companies": ["Meta", "Enthire"],
+        "hooks": [
+          "Led conversational AI and on-device ML systems at Meta before founding TrueFoundry",
+          "Built a low-latency AI Gateway and Kubernetes GPU scheduler supporting multi-model routing inside VPCs"
+        ],
+        "email_pattern": "first@truefoundry.com"
+      }
+    ]
+  },
+  {
+    "id": "st_portkey",
+    "name": "Portkey",
+    "domain": "portkey.ai",
+    "website_url": "https://portkey.ai",
+    "stage": "Series A",
+    "city": "Bengaluru / San Francisco",
+    "sector": "AI Systems",
+    "stack": ["TypeScript", "Node.js", "Go", "Redis", "ClickHouse", "LLM Gateway", "RAG"],
+    "summary": "Open-source AI gateway and LLMOps control plane offering unified routing, semantic caching, guardrails, and observability.",
+    "source_url": "https://github.com/Portkey-AI/gateway",
+    "founders": [
+      {
+        "id": "f_portkey_rohit",
+        "name": "Rohit Agarwal",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "BITS Pilani",
+        "past_companies": ["Freshworks", "Framebench", "Pepper"],
+        "hooks": [
+          "Open-sourced Portkey-AI/gateway providing sub-millisecond routing, automatic fallbacks, and guardrails across 200+ LLMs",
+          "Built production LLMOps telemetry and virtual key governance used across enterprise AI deployments"
+        ],
+        "email_pattern": "first@portkey.ai"
+      }
+    ]
+  },
+  {
+    "id": "st_composio",
+    "name": "Composio",
+    "domain": "composio.dev",
+    "website_url": "https://composio.dev",
+    "stage": "Series A",
+    "city": "Bengaluru / San Francisco",
+    "sector": "AI Systems",
+    "stack": ["Python", "TypeScript", "FastAPI", "PostgreSQL", "LLM Agents", "Docker"],
+    "summary": "Agentic infrastructure and managed tool-integration layer equipping AI agents with authenticated OAuth/API toolkits.",
+    "source_url": "https://github.com/ComposioHQ/composio",
+    "founders": [
+      {
+        "id": "f_composio_soham",
+        "name": "Soham Ganatra",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Bombay",
+        "past_companies": ["Composio"],
+        "hooks": [
+          "Built ComposioHQ/composio to give LLM agents deterministic tool schemas, managed OAuth, and sandboxed execution",
+          "Maintains TypeScript and Python SDKs bridging 250+ SaaS tools with LangGraph, CrewAI, and custom agents"
+        ],
+        "email_pattern": "first@composio.dev"
+      }
+    ]
+  },
+  {
+    "id": "st_bolna",
+    "name": "Bolna",
+    "domain": "bolna.ai",
+    "website_url": "https://www.bolna.ai",
+    "stage": "Seed",
+    "city": "Bengaluru",
+    "sector": "AI Systems",
+    "stack": ["Python", "FastAPI", "WebRTC", "SIP", "LLM Agents", "Voice AI"],
+    "summary": "Open-source voice AI orchestration platform delivering low-latency conversational phone agents tuned for Indian languages and accents.",
+    "source_url": "https://github.com/bolna-ai/bolna",
+    "founders": [
+      {
+        "id": "f_bolna_maitreya",
+        "name": "Maitreya Wagh",
+        "role": "Co-Founder",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Delhi",
+        "past_companies": ["Bain & Company", "Probo"],
+        "hooks": [
+          "Open-sourced bolna-ai/bolna to decouple streaming ASR, LLM turn-taking, and TTS over telephony/WebRTC",
+          "Optimized sub-second interruption handling and regional Indian code-mixed speech pipelines"
+        ],
+        "email_pattern": "first@bolna.ai"
+      }
+    ]
+  },
+  {
+    "id": "st_simplismart",
+    "name": "Simplismart",
+    "domain": "simplismart.ai",
+    "website_url": "https://www.simplismart.ai",
+    "stage": "Series B",
+    "city": "Bengaluru",
+    "sector": "AI Systems",
+    "stack": ["Python", "C++", "CUDA", "TensorRT", "Kubernetes", "Docker", "Inference"],
+    "summary": "High-performance AI inference engine and MLOps stack compiling and serving LLMs and vision models with lower GPU overhead.",
+    "source_url": "https://github.com/Simplismart",
+    "founders": [
+      {
+        "id": "f_simplismart_amritanshu",
+        "name": "Amritanshu Jain",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "jainamritanshu",
+        "education": "BITS Pilani",
+        "past_companies": ["Google AI", "Oracle Cloud AI"],
+        "hooks": [
+          "Built custom model compilation and GPU scheduling pipelines at Simplismart after shipping ML systems at Google AI",
+          "Delivers fast cold-starts and high-throughput quantized inference on multi-cloud Kubernetes GPU clusters"
+        ],
+        "email_pattern": "first@simplismart.ai"
+      }
+    ]
+  },
+  {
+    "id": "st_smallest",
+    "name": "Smallest AI",
+    "domain": "smallest.ai",
+    "website_url": "https://smallest.ai",
+    "stage": "Series A",
+    "city": "Bengaluru / San Francisco",
+    "sector": "AI Systems",
+    "stack": ["Python", "PyTorch", "C++", "CUDA", "WebRTC", "Speech AI"],
+    "summary": "Real-time speech foundation model and ultra-low-latency voice AI infrastructure for enterprise conversational workflows.",
+    "source_url": "https://github.com/smallest-inc",
+    "founders": [
+      {
+        "id": "f_smallest_sudarshan",
+        "name": "Sudarshan Kamath",
+        "role": "Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Guwahati",
+        "past_companies": ["Samsung Electronics", "Bosch", "Toppr"],
+        "hooks": [
+          "Engineered Lightning, a streaming text-to-speech model achieving ~100ms time-to-first-audio for voice agents",
+          "Combines compact speech models with WebRTC telephony orchestration for enterprise contact centers"
+        ],
+        "email_pattern": "first@smallest.ai"
+      }
+    ]
+  },
+  {
+    "id": "st_atlan",
+    "name": "Atlan",
+    "domain": "atlan.com",
+    "website_url": "https://atlan.com",
+    "stage": "Series C",
+    "city": "New Delhi / Bengaluru / Singapore",
+    "sector": "DeepTech/Data",
+    "stack": ["Go", "Python", "Java", "Kubernetes", "Kafka", "PostgreSQL", "Snowflake"],
+    "summary": "Active metadata platform and enterprise data catalog unifying lineage, governance, and AI-ready context across modern data stacks.",
+    "source_url": "https://atlan.com",
+    "founders": [
+      {
+        "id": "f_atlan_varun",
+        "name": "Varun Banka",
+        "role": "Co-Founder",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "NTU Singapore",
+        "past_companies": ["SocialCops", "Microsoft", "Barclays Capital"],
+        "hooks": [
+          "Evolved SocialCops civic data tooling into Atlan's Kubernetes-native active metadata control plane",
+          "Built automated column-level SQL lineage parsers and metadata graphs across Snowflake, BigQuery, and dbt"
+        ],
+        "email_pattern": "first@atlan.com"
+      }
+    ]
+  },
+  {
+    "id": "st_hevo",
+    "name": "Hevo Data",
+    "domain": "hevodata.com",
+    "website_url": "https://hevodata.com",
+    "stage": "Series B",
+    "city": "Bengaluru / San Francisco",
+    "sector": "DeepTech/Data",
+    "stack": ["Java", "Python", "Kafka", "PostgreSQL", "Spark", "CDC", "ETL"],
+    "summary": "Zero-maintenance automated data pipeline and change-data-capture (CDC) platform streaming database events into cloud warehouses.",
+    "source_url": "https://hevodata.com",
+    "founders": [
+      {
+        "id": "f_hevo_manish",
+        "name": "Manish Jethani",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Roorkee",
+        "past_companies": ["Grofers", "SpoonJoy"],
+        "hooks": [
+          "Built fault-tolerant CDC and schema-drift resolution pipelines streaming billions of events into warehouses",
+          "Focuses on predictable low-latency replication from PostgreSQL, MySQL, and SaaS APIs"
+        ],
+        "email_pattern": "first@hevodata.com"
+      }
+    ]
+  },
+  {
+    "id": "st_pixxel",
+    "name": "Pixxel",
+    "domain": "pixxel.space",
+    "website_url": "https://www.pixxel.space",
+    "stage": "Series B",
+    "city": "Bengaluru",
+    "sector": "DeepTech/Data",
+    "stack": ["Python", "C++", "Linux", "Computer Vision", "Geospatial", "Telemetry"],
+    "summary": "Space-tech company building a constellation of commercial hyperspectral Earth-imaging satellites and geospatial analytics.",
+    "source_url": "https://www.pixxel.space",
+    "founders": [
+      {
+        "id": "f_pixxel_awais",
+        "name": "Awais Ahmed",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "BITS Pilani",
+        "past_companies": ["Hyperloop India", "Team Anant"],
+        "hooks": [
+          "Led Hyperloop India and student satellite builds at BITS Pilani before launching commercial Fireflies satellites",
+          "Processes multi-band hyperspectral imagery pipelines for agriculture, mining, and climate monitoring"
+        ],
+        "email_pattern": "first@pixxel.space"
+      }
+    ]
+  },
+  {
+    "id": "st_newspace",
+    "name": "NewSpace Research & Technologies",
+    "domain": "newspace.co.in",
+    "website_url": "https://newspace.co.in",
+    "stage": "Series B",
+    "city": "Bengaluru",
+    "sector": "DeepTech/Data",
+    "stack": ["C++", "C", "Rust", "Linux", "MQTT", "ROS2", "Embedded"],
+    "summary": "Aerospace and defense deep-tech company developing autonomous drone swarms, high-altitude pseudo-satellites, and tactical UAS.",
+    "source_url": "https://newspace.co.in",
+    "founders": [
+      {
+        "id": "f_newspace_sameer",
+        "name": "Sameer Joshi",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "National Defence Academy",
+        "past_companies": ["Indian Air Force", "TeamIndus"],
+        "hooks": [
+          "Former IAF fighter pilot building decentralized swarm autonomy and edge telemetry for tactical UAVs",
+          "Engineers deterministic embedded Linux flight controllers and resilient mesh comms for GPS-denied missions"
+        ],
+        "email_pattern": "first@newspace.co.in"
+      }
+    ]
+  },
+  {
+    "id": "st_agnikul",
+    "name": "Agnikul Cosmos",
+    "domain": "agnikul.in",
+    "website_url": "https://agnikul.in",
+    "stage": "Series B",
+    "city": "Chennai",
+    "sector": "DeepTech/Data",
+    "stack": ["C++", "C", "Python", "Linux", "Embedded", "RTOS", "Telemetry"],
+    "summary": "Private space launch company building Agnibaan customizable orbital rockets powered by single-piece 3D-printed semi-cryogenic engines.",
+    "source_url": "https://agnikul.in",
+    "founders": [
+      {
+        "id": "f_agnikul_srinath",
+        "name": "Srinath Ravichandran",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "CEG Anna University & Columbia University",
+        "past_companies": ["Agnikul Cosmos"],
+        "hooks": [
+          "Incubated at IIT Madras NCCRD and launched the world's first flight powered by a single-piece 3D-printed rocket engine",
+          "Runs real-time avionics, GNC flight software, and ground telemetry systems for mobile launchpads"
+        ],
+        "email_pattern": "first@agnikul.in"
+      }
+    ]
+  },
+  {
+    "id": "st_skyroot",
+    "name": "Skyroot Aerospace",
+    "domain": "skyroot.in",
+    "website_url": "https://skyroot.in",
+    "stage": "Series B",
+    "city": "Hyderabad",
+    "sector": "DeepTech/Data",
+    "stack": ["C++", "C", "RTOS", "Python", "Embedded", "Telemetry"],
+    "summary": "Private space launch provider behind India's first privately developed rocket Vikram-S and commercial small-satellite launch vehicles.",
+    "source_url": "https://skyroot.in",
+    "founders": [
+      {
+        "id": "f_skyroot_pawan",
+        "name": "Pawan Kumar Chandana",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Kharagpur",
+        "past_companies": ["ISRO"],
+        "hooks": [
+          "Former ISRO rocket scientist who led India's first private orbital-class suborbital launch with Vikram-S",
+          "Develops deterministic onboard flight computers, cryo propulsion controllers, and simulation testbeds"
+        ],
+        "email_pattern": "first@skyroot.in"
+      }
+    ]
+  },
+  {
+    "id": "st_qure",
+    "name": "Qure.ai",
+    "domain": "qure.ai",
+    "website_url": "https://www.qure.ai",
+    "stage": "Series D",
+    "city": "Mumbai",
+    "sector": "DeepTech/Data",
+    "stack": ["Python", "PyTorch", "FastAPI", "Docker", "Kubernetes", "PostgreSQL", "Computer Vision"],
+    "summary": "Healthcare deep-tech company building FDA-cleared deep learning radiology models for chest X-ray, CT, and stroke triage.",
+    "source_url": "https://github.com/qureai",
+    "founders": [
+      {
+        "id": "f_qure_prashant",
+        "name": "Prashant Warier",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Delhi & Georgia Tech",
+        "past_companies": ["Fractal Analytics", "SAP", "Imagna Analytics"],
+        "hooks": [
+          "Deployed qXR and qER medical imaging models across 90+ countries for automated TB and stroke triage",
+          "Runs edge-capable DICOM inference pipelines inside hospital networks via containerized FastAPI services"
+        ],
+        "email_pattern": "first@qure.ai"
+      }
+    ]
+  }
+]
