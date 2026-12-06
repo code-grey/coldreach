@@ -236,8 +236,18 @@
 
     frame();
 
+    const mo = reduced
+      ? new MutationObserver(() => {
+          frame();
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+
     return () => {
       cancelAnimationFrame(rafId);
+      mo?.disconnect();
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', onMouseMove);
     };

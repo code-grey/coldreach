@@ -96,6 +96,13 @@ func TestHybridRankerReRanksSystemsVsFullstack(t *testing.T) {
 		if r.Score > 0 && len(r.Reasons) == 0 {
 			t.Fatalf("expected reasons for non-zero match %s", r.Founder.ID)
 		}
+		reasonSum := 0
+		for _, reason := range r.Reasons {
+			reasonSum += reason.Weight
+		}
+		if reasonSum != r.Score {
+			t.Fatalf("score/reason mismatch for %s: sum(reasons)=%d != score=%d (reasons=%+v)", r.Founder.ID, reasonSum, r.Score, r.Reasons)
+		}
 		if i > 0 && sysRanked[i-1].Score < r.Score {
 			t.Fatalf("results not sorted descending at index %d", i)
 		}
@@ -121,4 +128,58 @@ func TestHybridRankerReRanksSystemsVsFullstack(t *testing.T) {
 	if matched, _ := matchTargetRole("container security intern", Startup{Sector: "AI Systems", Stack: []string{"Python"}}); matched {
 		t.Fatalf("unexpected matchTargetRole hit for 'container' containing 'ai'")
 	}
+	// Regression: "MongoDB" must NOT match "go" substring for Systems role fit; "Containers" interest must NOT match "ai" sector.
+	if matched, _ := matchTargetRole("systems engineering intern", Startup{Sector: "DevTools & Infra", Stack: []string{"JavaScript", "MongoDB"}}); matched {
+		t.Fatalf("unexpected matchTargetRole hit for 'MongoDB' containing 'go'")
+	}
+	if matched, _ := matchSector([]string{"containers", "blockchain"}, Startup{Sector: "AI Systems"}); matched {
+		t.Fatalf("unexpected matchSector hit for 'containers'/'blockchain' containing 'ai'")
+	}
+	// Regression: Bigram alias "llm agents" should emit canonical multi-word match.
+	toks := tokenize("Built autonomous AI Agents and Next.js dashboards")
+	joined := " " + joinTokens(toks) + " "
+	if !stringsContainsWord(joined, "llm agents") || !stringsContainsWord(joined, "next.js") {
+		t.Fatalf("expected bigram 'llm agents' and 'next.js' in tokens: %v", toks)
+	}
+	// Zero-experience, projects-only candidate must rank cleanly without any penalty.
+	zeroExpProf := profile.Profile{
+		Name:        "Vidhan Kumar Singh",
+		Companies:   []string{},
+		Skills:      []string{"C++", "Linux", "Docker", "PostgreSQL"},
+		TargetRoles: []string{"Systems Engineering Intern"},
+		Interests:   []string{"DevTools & Infra"},
+		Projects: []profile.Project{
+			{
+				Name:    "AetherEngine",
+				Summary: "Architected real-time renderer in C++ and Linux with custom tooling.",
+				Tech:    []string{"C++", "Linux", "Docker"},
+			},
+		},
+	}
+	zeroRanked := Rank(zeroExpProf, candidates)
+	if len(zeroRanked) != len(candidates) || zeroRanked[0].Score <= 0 || len(zeroRanked[0].Reasons) == 0 {
+		t.Fatalf("zero-experience project-only profile failed to rank cleanly: %+v", zeroRanked)
+	}
+}
+
+func joinTokens(toks []string) string {
+	out := ""
+	for i, t := range toks {
+		if i > 0 {
+			out += "|"
+		}
+		out += t
+	}
+	return out
+}
+
+func stringsContainsWord(hay, needle string) bool {
+	return hay == needle || len(hay) >= len(needle) && (func() bool {
+		for i := 0; i+len(needle) <= len(hay); i++ {
+			if hay[i:i+len(needle)] == needle {
+				return true
+			}
+		}
+		return false
+	})()
 }

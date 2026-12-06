@@ -29,7 +29,6 @@ WORKDIR /data
 
 ENV PORT=8080 \
     DB_PATH=/data/coldreach.db \
-    OLLAMA_URL=http://localhost:11434 \
     OLLAMA_MODEL=qwen2.5:3b \
     SMTP_PORT=1025 \
     SMTP_FROM=coldreach@localhost \

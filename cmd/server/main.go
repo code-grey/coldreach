@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -22,17 +24,32 @@ import (
 )
 
 func main() {
-	doctorFlag := flag.Bool("doctor", false, "Print runtime capability diagnostics JSON and exit")
-	flag.Parse()
+	os.Exit(run())
+}
 
-	cfg := config.Load()
+func run() int {
+	doctorFlag := flag.Bool("doctor", false, "Print runtime capability diagnostics JSON and exit")
+	auditDataFlag := flag.Bool("audit-data", false, "Audit all startups and founders in data/startups.json (or --audit-file) and print a Markdown table")
+	auditFileFlag := flag.String("audit-file", "data/startups.json", "Path to startup seed JSON file for --audit-data")
+	flag.Parse()
 
 	rootCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	if *auditDataFlag {
+		if err := runDataAudit(rootCtx, os.Stdout, *auditFileFlag); err != nil {
+			log.Printf("audit failed: %v", err)
+			return 1
+		}
+		return 0
+	}
+
+	cfg := config.Load()
+
 	sqlDB, err := db.Open(rootCtx, cfg.DBPath)
 	if err != nil {
-		log.Fatalf("failed to open sqlite db: %v", err)
+		log.Printf("failed to open sqlite db: %v", err)
+		return 1
 	}
 	defer func() {
 		if closeErr := sqlDB.Close(); closeErr != nil {
@@ -45,28 +62,39 @@ func main() {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(rep); err != nil {
-			log.Fatalf("encode doctor report: %v", err)
+			log.Printf("encode doctor report: %v", err)
+			return 1
 		}
-		return
+		return 0
 	}
 
 	handler := api.NewHandler(cfg, sqlDB)
+	handler.StartBackgroundSweeper(rootCtx)
+	defer handler.WaitBackgroundSweeper()
+
 	router, err := api.NewRouter(handler)
 	if err != nil {
-		log.Fatalf("failed to initialize router: %v", err)
+		log.Printf("failed to initialize router: %v", err)
+		return 1
 	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           router,
+		BaseContext:       func(_ net.Listener) context.Context { return rootCtx },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      45 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
+	var bgWG sync.WaitGroup
 	if cfg.KeepaliveURL != "" {
-		go startKeepalivePinger(rootCtx, cfg.KeepaliveURL, cfg.KeepaliveIntervalMin)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			startKeepalivePinger(rootCtx, cfg.KeepaliveURL, cfg.KeepaliveIntervalMin)
+		}()
 	}
 
 	errCh := make(chan error, 1)
@@ -78,19 +106,26 @@ func main() {
 		close(errCh)
 	}()
 
+	exitCode := 0
 	select {
 	case <-rootCtx.Done():
 		log.Println("shutting down server...")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			log.Printf("graceful shutdown error: %v", err)
-		}
 	case err := <-errCh:
 		if err != nil {
-			log.Fatalf("server error: %v", err)
+			log.Printf("server error: %v", err)
+			exitCode = 1
 		}
 	}
+
+	stop()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("graceful shutdown error: %v", err)
+	}
+	bgWG.Wait()
+	handler.WaitBackgroundSweeper()
+	return exitCode
 }
 
 func startKeepalivePinger(ctx context.Context, baseURL string, intervalMin int) {

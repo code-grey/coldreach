@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidateTestRecipientRejectsStartupDomainsAndInvalidEmails(t *testing.T) {
@@ -20,7 +21,12 @@ func TestValidateTestRecipientRejectsStartupDomainsAndInvalidEmails(t *testing.T
 		{name: "exact startup domain", recipient: "pranay@signoz.io", wantErr: ErrDomainSafetyLocked},
 		{name: "trailing dot rejected as invalid", recipient: "pranay@signoz.io.", wantErr: ErrInvalidRecipient},
 		{name: "case insensitive domain", recipient: "Pranay@SIGNOZ.IO", wantErr: ErrDomainSafetyLocked},
+		{name: "display name spoofing", recipient: `"Pranay Prateek" <pranay@accuknox.com>`, wantErr: ErrDomainSafetyLocked},
+		{name: "quoted local-part mailto injection", recipient: "\"test@example.com?cc=pranay@signoz.io&x=\"@example.com", wantErr: ErrInvalidRecipient},
+		{name: "quoted local-part comma smuggling", recipient: "\"a, pranay@signoz.io\"@example.com", wantErr: ErrInvalidRecipient},
+		{name: "unicode homograph domain", recipient: "test@s\u0456gnoz.io", wantErr: ErrInvalidRecipient},
 		{name: "subdomain of startup", recipient: "team@mail.accuknox.com", wantErr: ErrDomainSafetyLocked},
+		{name: "uppercase whitespace subdomain", recipient: "  Team@Mail.AccuKnox.Com  ", wantErr: ErrDomainSafetyLocked},
 		{name: "safe test address", recipient: "candidate.demo@gmail.com", wantErr: nil},
 	}
 
@@ -34,6 +40,20 @@ func TestValidateTestRecipientRejectsStartupDomainsAndInvalidEmails(t *testing.T
 				t.Fatalf("got error %v, want %v", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestBuildMIMEMessageAndMailtoSanitizeInjection(t *testing.T) {
+	msg := BuildMIMEMessage("ColdReach <coldreach@localhost>\r\nBcc: evil@test.com", "user@example.com\r\nCc: x@y.com", "Hello\r\nSubject: Fake", "Line1\rLine2\nLine3", time.Unix(1700000000, 0).UTC())
+	if strings.Contains(msg, "\r\nBcc: evil@test.com") || strings.Contains(msg, "\r\nCc: x@y.com") {
+		t.Fatalf("MIME header injection not stripped: %q", msg)
+	}
+	if !strings.Contains(msg, "Line1\r\nLine2\r\nLine3") {
+		t.Fatalf("expected standalone CR normalized to CRLF: %q", msg)
+	}
+	mailto := BuildMailtoURL("me?cc=pranay@signoz.io@example.com", "Hi", "Body")
+	if strings.Contains(mailto, "?cc=pranay@signoz.io") {
+		t.Fatalf("mailto injection leaked unescaped query param: %s", mailto)
 	}
 }
 

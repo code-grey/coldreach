@@ -25,6 +25,8 @@ const (
 	pdfExtractTimeout = 5 * time.Second
 )
 
+var pdfExtractSem = make(chan struct{}, 4)
+
 type limitedBuffer struct {
 	buf bytes.Buffer
 	max int
@@ -74,17 +76,30 @@ func ExtractPDFText(ctx context.Context, data []byte) (string, error) {
 		return "", ErrPDFExtractorUnavailable
 	}
 
+	select {
+	case pdfExtractSem <- struct{}{}:
+		defer func() { <-pdfExtractSem }()
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+
 	if xmlBytes, err := runPDFToText(ctx, data, "-bbox-layout"); err == nil {
 		if text, parseErr := ParseBBoxLayout(xmlBytes); parseErr == nil {
 			if utf8.RuneCountInString(text) >= MinExtractedChars {
 				return text, nil
 			}
 		}
+	} else if ctx.Err() != nil {
+		return "", ctx.Err()
 	}
 
 	rawLayout, err := runPDFToText(ctx, data, "-layout")
 	if err != nil {
 		return "", err
+	}
+	// Trim cleanly at UTF-8 rune boundaries in case limitBuffer capped at maxPDFTextBytes.
+	for len(rawLayout) > 0 && !utf8.Valid(rawLayout) {
+		rawLayout = rawLayout[:len(rawLayout)-1]
 	}
 	text := strings.TrimSpace(string(rawLayout))
 	if utf8.RuneCountInString(text) < MinExtractedChars {

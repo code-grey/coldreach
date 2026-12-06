@@ -24,32 +24,44 @@
   let errorMsg = $state('');
   let toastMsg = $state('');
 
+  let loadCtrl: AbortController | null = null;
+  let loadGen = 0;
+
   $effect(() => {
     const filter = statusFilter;
     void loadItems(filter);
+    return () => {
+      loadCtrl?.abort();
+    };
   });
 
   async function loadItems(status: string) {
+    loadCtrl?.abort();
+    const ctrl = new AbortController();
+    loadCtrl = ctrl;
+    const gen = ++loadGen;
     loading = true;
     errorMsg = '';
     try {
       const [filteredRes, fullRes] = await Promise.all([
-        api.listOutreach(status),
-        status ? api.listOutreach('') : Promise.resolve(null),
+        api.listOutreach(status, ctrl.signal),
+        status ? api.listOutreach('', ctrl.signal) : Promise.resolve(null),
       ]);
+      if (ctrl.signal.aborted || gen !== loadGen) return;
       items = filteredRes.items;
       allItems = fullRes ? fullRes.items : filteredRes.items;
     } catch (e) {
+      if (ctrl.signal.aborted || gen !== loadGen) return;
       errorMsg = e instanceof Error ? e.message : 'Failed to load outreach tracker';
     } finally {
-      loading = false;
+      if (gen === loadGen) loading = false;
     }
   }
 
   async function patchRow(
     item: OutreachItem,
     patch: Partial<Pick<OutreachItem, 'status' | 'notes' | 'followup_due_at'>>,
-  ) {
+  ): Promise<boolean> {
     savingId = item.id;
     errorMsg = '';
     toastMsg = '';
@@ -58,21 +70,24 @@
       items = items.map((row) => (row.id === item.id ? updated : row));
       allItems = allItems.map((row) => (row.id === item.id ? updated : row));
       toastMsg = `Saved update for ${updated.startup_name || updated.founder_id}.`;
+      return true;
     } catch (e) {
       errorMsg = e instanceof Error ? e.message : 'Failed to update outreach row';
+      return false;
     } finally {
       savingId = null;
     }
   }
 
   function exportJSON() {
-    const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+    const payload = allItems.length > 0 ? allItems : items;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `coldreach-tracker-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const circumference = 2 * Math.PI * 36;
@@ -109,6 +124,26 @@
 
     return { segments, repliedOrBetter, replyRate };
   });
+
+  function formatSentTime(raw: string): string {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return '—';
+    const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)
+      ? trimmed.replace(' ', 'T') + 'Z'
+      : trimmed;
+    const d = new Date(normalized);
+    if (Number.isNaN(d.getTime())) return trimmed;
+    const datePart = d.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    const timePart = d.toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    return `${datePart} · ${timePart}`;
+  }
 </script>
 
 <section class="page">
@@ -163,10 +198,13 @@
                   class:dimmed={statusFilter !== '' && statusFilter !== seg.status}
                   role="button"
                   tabindex="0"
+                  aria-label={`Filter by ${seg.label} (${seg.count})`}
+                  aria-pressed={statusFilter === seg.status}
                   onclick={() =>
                     (statusFilter = statusFilter === seg.status ? '' : seg.status)}
                   onkeydown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
                       statusFilter = statusFilter === seg.status ? '' : seg.status;
                     }
                   }}
@@ -279,16 +317,19 @@
                 <div class="mono rec">{item.test_recipient}</div>
                 <span class="pill pill-mono">{item.delivery_mode}</span>
               </td>
-              <td class="mono sent-col">{item.sent_at}</td>
+              <td class="sent-col">{formatSentTime(item.sent_at)}</td>
               <td>
                 <select
                   class="select select-sm"
                   value={item.status}
                   disabled={savingId === item.id}
-                  onchange={(e) =>
-                    patchRow(item, {
-                      status: (e.currentTarget as HTMLSelectElement).value as OutreachItem['status'],
-                    })}
+                  onchange={async (e) => {
+                    const sel = e.currentTarget as HTMLSelectElement;
+                    const ok = await patchRow(item, {
+                      status: sel.value as OutreachItem['status'],
+                    });
+                    if (!ok) sel.value = item.status;
+                  }}
                 >
                   <option value="draft">Draft</option>
                   <option value="test_sent">Test Sent</option>
@@ -303,10 +344,13 @@
                   class="input input-sm mono"
                   value={item.followup_due_at ? item.followup_due_at.slice(0, 10) : ''}
                   disabled={savingId === item.id}
-                  onchange={(e) =>
-                    patchRow(item, {
-                      followup_due_at: (e.currentTarget as HTMLInputElement).value,
-                    })}
+                  onchange={async (e) => {
+                    const inp = e.currentTarget as HTMLInputElement;
+                    const ok = await patchRow(item, {
+                      followup_due_at: inp.value,
+                    });
+                    if (!ok) inp.value = item.followup_due_at ? item.followup_due_at.slice(0, 10) : '';
+                  }}
                 />
               </td>
               <td>
@@ -418,11 +462,17 @@
   .donut-svg {
     width: 100px;
     height: 100px;
+    outline: none;
   }
 
   .donut-slice {
     cursor: pointer;
+    outline: none;
     transition: opacity 0.14s ease, stroke-width 0.14s ease;
+  }
+  .donut-slice:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .donut-slice.dimmed {
     opacity: 0.28;

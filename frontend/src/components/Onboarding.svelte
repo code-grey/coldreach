@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { api, ApiError, type Profile, type Project } from '../lib/api';
 
   interface Props {
@@ -44,6 +45,27 @@
   let newProjName = $state('');
   let newProjSummary = $state('');
 
+  // In-memory-only resume reference state (never stored in localStorage or SQLite).
+  let pdfBlobUrl = $state('');
+  let uploadFailedWithPdf = $state(false);
+  let referenceRawText = $state('');
+  let parseMode = $state('');
+  let showResumePanel = $state(false);
+  let resumeRefTab = $state<'pdf' | 'text'>('pdf');
+  let smartAutoOpenNotice = $state(false);
+  let copiedRawText = $state(false);
+
+  function revokePdfBlobUrl() {
+    if (pdfBlobUrl) {
+      URL.revokeObjectURL(pdfBlobUrl);
+      pdfBlobUrl = '';
+    }
+  }
+
+  onDestroy(() => {
+    revokePdfBlobUrl();
+  });
+
   function cloneProfile(p: Profile): Profile {
     return JSON.parse(JSON.stringify(p)) as Profile;
   }
@@ -60,6 +82,8 @@
   $effect(() => {
     if (profile) {
       editProfile = cloneProfile(profile);
+    } else {
+      editProfile = null;
     }
   });
 
@@ -79,6 +103,13 @@
     loading = true;
     try {
       const p = await api.loadSampleProfile(key);
+      revokePdfBlobUrl();
+      uploadFailedWithPdf = false;
+      referenceRawText = '';
+      parseMode = '';
+      showResumePanel = false;
+      smartAutoOpenNotice = false;
+      resumeRefTab = 'text';
       editProfile = cloneProfile(p);
       infoMsg = `Loaded "${key}" demo persona. Review your extracted Fact Chips below.`;
       onProfileReady(p, false);
@@ -90,13 +121,20 @@
     }
   }
 
+  function setSelectedPdf(f: File) {
+    revokePdfBlobUrl();
+    selectedFile = f;
+    pdfBlobUrl = URL.createObjectURL(f);
+    uploadFailedWithPdf = false;
+    errorMsg = '';
+  }
+
   function onDropFile(e: DragEvent) {
     e.preventDefault();
     dragOver = false;
     const f = e.dataTransfer?.files?.[0];
     if (f) {
-      selectedFile = f;
-      errorMsg = '';
+      setSelectedPdf(f);
     }
   }
 
@@ -104,9 +142,40 @@
     const input = e.currentTarget as HTMLInputElement;
     const f = input.files?.[0];
     if (f) {
-      selectedFile = f;
-      errorMsg = '';
+      setSelectedPdf(f);
     }
+  }
+
+  function fillFactChipsManually() {
+    const roles = targetRolesInput
+      .split(',')
+      .map((r) => r.trim())
+      .filter(Boolean);
+    const manualProfile: Profile = {
+      id: 0,
+      name: optionalName.trim() || 'Engineering Candidate',
+      email: optionalEmail.trim(),
+      headline: '',
+      education: [],
+      companies: [],
+      skills: [],
+      projects: proudestProject.trim()
+        ? [{ name: proudestProject.trim(), summary: '', tech: [] }]
+        : [],
+      interests: [],
+      target_roles: roles,
+      raw_text: '',
+    };
+    errorMsg = '';
+    referenceRawText = rawText.trim();
+    parseMode = '';
+    smartAutoOpenNotice = false;
+    resumeRefTab = pdfBlobUrl ? 'pdf' : 'text';
+    showResumePanel = Boolean(pdfBlobUrl || referenceRawText);
+    editProfile = manualProfile;
+    infoMsg = 'Fill in your Fact Chips alongside your uploaded PDF preview, then continue.';
+    onProfileReady(manualProfile, false);
+    setStage('review');
   }
 
   async function parseBackground() {
@@ -126,6 +195,9 @@
           loading = false;
           return;
         }
+        if (!pdfBlobUrl) {
+          pdfBlobUrl = URL.createObjectURL(selectedFile);
+        }
         const form = new FormData();
         form.append('file', selectedFile);
         if (optionalName.trim()) form.append('name', optionalName.trim());
@@ -133,6 +205,7 @@
         if (targetRolesInput.trim()) form.append('target_roles', targetRolesInput.trim());
         if (proudestProject.trim()) form.append('proudest_project', proudestProject.trim());
         parsed = await api.parseProfilePDF(form);
+        uploadFailedWithPdf = false;
       } else {
         parsed = await api.parseProfileJSON({
           raw_text: rawText,
@@ -141,16 +214,35 @@
           target_roles: roles.length ? roles : undefined,
           proudest_project: proudestProject.trim() || undefined,
         });
+        uploadFailedWithPdf = false;
       }
 
-      editProfile = cloneProfile(parsed);
+      referenceRawText = parsed.raw_text || (inputTab === 'text' ? rawText : '');
+      parseMode = parsed.parse_mode || '';
+      copiedRawText = false;
+      resumeRefTab = pdfBlobUrl ? 'pdf' : 'text';
+
+      const sparse = (parsed.projects?.length ?? 0) === 0 || (parsed.skills?.length ?? 0) < 3;
+      const hasRef = Boolean(pdfBlobUrl || referenceRawText);
+      smartAutoOpenNotice = sparse && hasRef;
+      // Open the Resume Reference 3rd column by default whenever user arrives from an uploaded PDF or pasted resume text.
+      showResumePanel = hasRef;
+
+      // Keep raw_text out of editProfile so PUT /api/profile/current never persists uploaded CV text to SQLite.
+      const cleanEditable = cloneProfile(parsed);
+      cleanEditable.raw_text = '';
+      editProfile = cleanEditable;
       infoMsg = 'Resume parsed cleanly. Tweak any Fact Chip if needed, then continue.';
-      onProfileReady(parsed, false);
+      onProfileReady(cleanEditable, false);
       setStage('review');
     } catch (e) {
+      if (inputTab === 'pdf' && pdfBlobUrl) {
+        uploadFailedWithPdf = true;
+      }
       if (e instanceof ApiError && e.status === 422) {
         inputTab = 'text';
-        errorMsg = `${e.message} Switched to Paste Plain Text so you can paste your CV directly.`;
+        const baseMsg = e.message.trim().replace(/[.\s]+$/, '');
+        errorMsg = `${baseMsg}. Switched to Paste Plain Text so you can paste your CV directly.`;
       } else {
         errorMsg = e instanceof Error ? e.message : 'Failed to parse resume';
       }
@@ -197,6 +289,45 @@
     editProfile.projects = editProfile.projects.filter((_, i) => i !== idx);
   }
 
+  function clearNoisySkills() {
+    if (!editProfile) return;
+    const before = editProfile.skills.length;
+    const seen = new Set<string>();
+    const cleaned: string[] = [];
+    for (const raw of editProfile.skills) {
+      const s = raw.trim().replace(/^[,.;:\-–—]+|[,.;:\-–—]+$/g, '').trim();
+      if (!s || s.length < 2 || s.length > 32) continue;
+      const openCount = (s.match(/\(/g) || []).length;
+      const closeCount = (s.match(/\)/g) || []).length;
+      if (openCount !== closeCount) continue;
+      if (s.split(/\s+/).length > 3) continue;
+      const key = s.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cleaned.push(s);
+      if (cleaned.length >= 20) break;
+    }
+    editProfile.skills = cleaned;
+    const removed = before - cleaned.length;
+    infoMsg =
+      removed > 0
+        ? `Cleaned ${removed} noisy or duplicate skill chip${removed === 1 ? '' : 's'}.`
+        : 'Skills list already looks clean.';
+  }
+
+  async function copyReferenceText() {
+    if (!referenceRawText) return;
+    try {
+      await navigator.clipboard.writeText(referenceRawText);
+      copiedRawText = true;
+      setTimeout(() => {
+        copiedRawText = false;
+      }, 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts; <pre> remains selectable.
+    }
+  }
+
   async function saveAndMatch() {
     if (!editProfile) return;
     saving = true;
@@ -214,7 +345,7 @@
 </script>
 
 {#if stage === 'upload'}
-  <section class="upload-shell stage-enter">
+  <section class="upload-shell stage-enter" class:with-pdf-preview={inputTab === 'text' && Boolean(pdfBlobUrl)}>
     <div class="upload-hero">
       <span class="eyebrow">01 / GROUNDED OUTREACH · ZERO API KEYS</span>
       <h1 class="hero-title">
@@ -229,6 +360,7 @@
       <div class="banner banner-danger">{errorMsg}</div>
     {/if}
 
+    <div class="upload-workspace" class:with-pdf={inputTab === 'text' && Boolean(pdfBlobUrl)}>
     <div class="card upload-card">
       <div class="card-top">
         <div class="tab-bar">
@@ -351,9 +483,14 @@
         </details>
 
         <div class="cta-group">
-          {#if editProfile}
+          {#if profile && editProfile}
             <button type="button" class="btn btn-lg" onclick={() => setStage('review')}>
               Review Current Facts →
+            </button>
+          {/if}
+          {#if pdfBlobUrl && uploadFailedWithPdf}
+            <button type="button" class="btn btn-lg" disabled={loading} onclick={fillFactChipsManually}>
+              Fill Fact Chips Manually →
             </button>
           {/if}
           <button type="button" class="btn btn-primary btn-lg" disabled={loading} onclick={parseBackground}>
@@ -363,28 +500,75 @@
       </div>
     </div>
 
-    <div class="returning-bar">
-      <span>
-        {outreachCount > 0
-          ? `Tracking ${outreachCount} test email${outreachCount === 1 ? '' : 's'} you already sent?`
-          : 'Tracking outreach you already sent?'}
-      </span>
-      <button type="button" class="link-btn" onclick={onOpenTracker}>
-        Open Outreach Tracker →
-      </button>
+    {#if inputTab === 'text' && pdfBlobUrl}
+      <aside class="card resume-ref-panel upload-pdf-panel" aria-label="Uploaded PDF preview">
+        <div class="resume-ref-head">
+          <div class="resume-ref-title-group">
+            <span class="chip-section-head">PDF Preview</span>
+            {#if selectedFile}
+              <span class="pill pill-mono">{selectedFile.name}</span>
+            {/if}
+          </div>
+          <a href={pdfBlobUrl} target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+            Open in new tab ↗
+          </a>
+        </div>
+        {#if uploadFailedWithPdf}
+          <p class="resume-ref-hint">
+            Scanned/image-only PDFs have no selectable text—read off this preview to fill Fact Chips manually, or paste from your source doc.
+          </p>
+        {:else}
+          <p class="resume-ref-hint">
+            Read or copy text directly from your PDF into Paste Plain Text.
+          </p>
+        {/if}
+        <iframe src={pdfBlobUrl} title="Uploaded Resume Preview" class="pdf-preview-frame"></iframe>
+      </aside>
+    {/if}
     </div>
+
+    {#if outreachCount > 0}
+      <div class="returning-bar">
+        <span>
+          Check outreach tracker for {outreachCount} test email{outreachCount === 1 ? '' : 's'} you already sent?
+        </span>
+        <button type="button" class="link-btn" onclick={onOpenTracker}>
+          Open Outreach Tracker →
+        </button>
+      </div>
+    {/if}
+    <p class="session-isolation-note">
+      Demo session isolated to your browser — user logins &amp; cross-device sync planned for v2.
+    </p>
   </section>
 {:else if editProfile}
   <section class="review-shell stage-enter">
     <div class="review-header">
       <div>
-        <span class="eyebrow">01 / VERIFY EXTRACTED FACTS</span>
+        <div class="review-eyebrow-row">
+          <span class="eyebrow">01 / VERIFY EXTRACTED FACTS</span>
+          {#if parseMode}
+            <span class="pill pill-mono parse-mode-badge" class:pill-ok={parseMode === 'ollama'}>
+              {parseMode === 'ollama' ? 'Ollama' : 'Heuristic parser'}
+            </span>
+          {/if}
+        </div>
         <h1 class="page-title">Review your Fact Chips</h1>
         <p class="lead">
           Clean up or add skills and projects before running the hybrid startup matcher.
         </p>
       </div>
       <div class="review-nav">
+        {#if pdfBlobUrl || referenceRawText}
+          <button
+            type="button"
+            class="btn toggle-resume-pill"
+            class:active={showResumePanel}
+            onclick={() => (showResumePanel = !showResumePanel)}
+          >
+            {showResumePanel ? 'Hide Resume' : 'Show Resume'}
+          </button>
+        {/if}
         <button type="button" class="btn" onclick={() => setStage('upload')}>
           ← Previous: Upload CV
         </button>
@@ -401,6 +585,7 @@
       <div class="banner banner-ok">{infoMsg}</div>
     {/if}
 
+    <div class="review-workspace" class:with-resume={showResumePanel && Boolean(pdfBlobUrl || referenceRawText)}>
     <div class="balanced-grid">
       <!-- Left column: Identity + Skills + Roles + Interests -->
       <div class="card panel">
@@ -416,7 +601,12 @@
         </div>
 
         <div class="chip-section">
-          <div class="chip-section-head">Skills & Stack ({editProfile.skills.length})</div>
+          <div class="chip-section-row">
+            <span class="chip-section-head">Skills & Stack ({editProfile.skills.length})</span>
+            <button type="button" class="clean-chips-btn" onclick={clearNoisySkills}>
+              Clear noisy chips
+            </button>
+          </div>
           <div class="chip-scroll">
             <div class="chip-list">
               {#each editProfile.skills as skill, i}
@@ -452,7 +642,7 @@
             {#each editProfile.target_roles as role, i}
               <span class="pill pill-accent chip">
                 {role}
-                <button type="button" class="chip-x" onclick={() => removeChip('target_roles', i)}>×</button>
+                <button type="button" class="chip-x" aria-label={`Remove ${role}`} onclick={() => removeChip('target_roles', i)}>×</button>
               </span>
             {/each}
           </div>
@@ -474,7 +664,7 @@
             {#each editProfile.interests as intr, i}
               <span class="pill chip">
                 {intr}
-                <button type="button" class="chip-x" onclick={() => removeChip('interests', i)}>×</button>
+                <button type="button" class="chip-x" aria-label={`Remove ${intr}`} onclick={() => removeChip('interests', i)}>×</button>
               </span>
             {/each}
           </div>
@@ -499,7 +689,7 @@
             {#each editProfile.education as edu, i}
               <span class="pill chip">
                 {edu}
-                <button type="button" class="chip-x" onclick={() => removeChip('education', i)}>×</button>
+                <button type="button" class="chip-x" aria-label={`Remove ${edu}`} onclick={() => removeChip('education', i)}>×</button>
               </span>
             {/each}
           </div>
@@ -522,7 +712,7 @@
               {#each editProfile.companies as comp, i}
                 <span class="pill chip">
                   {comp}
-                  <button type="button" class="chip-x" onclick={() => removeChip('companies', i)}>×</button>
+                  <button type="button" class="chip-x" aria-label={`Remove ${comp}`} onclick={() => removeChip('companies', i)}>×</button>
                 </span>
               {/each}
             </div>
@@ -546,9 +736,22 @@
               <div class="proj-card">
                 <div class="proj-top">
                   <input class="input proj-name" bind:value={proj.name} placeholder="Project name" />
-                  <button type="button" class="btn btn-sm" onclick={() => removeProject(i)}>Remove</button>
+                  <button
+                    type="button"
+                    class="btn btn-sm proj-remove-btn"
+                    aria-label={`Remove ${proj.name || 'project'}`}
+                    title="Remove project"
+                    onclick={() => removeProject(i)}
+                  >
+                    × Remove
+                  </button>
                 </div>
-                <input class="input" bind:value={proj.summary} placeholder="1-line summary of what you built" />
+                <textarea
+                  class="textarea proj-summary-input"
+                  rows="2"
+                  bind:value={proj.summary}
+                  placeholder="1-sentence summary of what you built"
+                ></textarea>
               </div>
             {/each}
           </div>
@@ -567,14 +770,79 @@
       </div>
     </div>
 
-    <div class="bottom-nav">
-      <button type="button" class="btn" onclick={() => setStage('upload')}>
-        ← Previous: Upload CV
-      </button>
-      <button type="button" class="btn btn-primary" disabled={saving} onclick={saveAndMatch}>
-        {saving ? 'Saving...' : 'Save & Find Matches →'}
-      </button>
+    {#if showResumePanel && (pdfBlobUrl || referenceRawText)}
+      <aside class="card resume-ref-panel" aria-label="Uploaded resume reference panel">
+        <div class="resume-ref-title-row">
+          <span class="chip-section-head">Resume Reference</span>
+          {#if pdfBlobUrl && resumeRefTab === 'pdf'}
+            <a href={pdfBlobUrl} target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+              Open in new tab ↗
+            </a>
+          {:else}
+            <button type="button" class="btn btn-sm" onclick={copyReferenceText}>
+              {copiedRawText ? 'Copied' : 'Copy Text'}
+            </button>
+          {/if}
+        </div>
+        <p class="resume-ref-hint">
+          Reference your resume here to quickly fix or add any Fact Chips.
+        </p>
+        <div class="resume-ref-head">
+          <div class="tab-bar">
+            {#if pdfBlobUrl}
+              <button
+                type="button"
+                class="tab-btn"
+                class:active={resumeRefTab === 'pdf'}
+                onclick={() => (resumeRefTab = 'pdf')}
+              >
+                PDF Preview
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="tab-btn"
+              class:active={resumeRefTab === 'text' || !pdfBlobUrl}
+              onclick={() => (resumeRefTab = 'text')}
+            >
+              Extracted Text
+            </button>
+          </div>
+        </div>
+
+        {#if smartAutoOpenNotice}
+          <div class="resume-ref-notice">
+            Sparse extraction detected ({editProfile.projects.length} project{editProfile.projects.length === 1 ? '' : 's'}, {editProfile.skills.length} skill{editProfile.skills.length === 1 ? '' : 's'}) — copy missing facts from your CV here.
+          </div>
+        {/if}
+
+        {#if pdfBlobUrl && resumeRefTab === 'pdf'}
+          {#if uploadFailedWithPdf}
+            <p class="resume-ref-hint">
+              Scanned/image-only PDFs have no selectable text—read off this preview to fill Fact Chips manually, or paste from your source doc.
+            </p>
+          {/if}
+          <iframe src={pdfBlobUrl} title="Uploaded Resume Preview" class="pdf-preview-frame"></iframe>
+        {:else}
+          <pre class="raw-text-pre">{referenceRawText}</pre>
+        {/if}
+      </aside>
+    {/if}
     </div>
+
+    {#if outreachCount > 0}
+      <div class="returning-bar">
+        <span>
+          Check outreach tracker for {outreachCount} test email{outreachCount === 1 ? '' : 's'} you already sent?
+        </span>
+        <button type="button" class="link-btn" onclick={onOpenTracker}>
+          Open Outreach Tracker →
+        </button>
+      </div>
+    {/if}
+    <p class="session-isolation-note">
+      Demo session isolated to your browser — user logins &amp; cross-device sync planned for v2.
+    </p>
   </section>
 {/if}
 
@@ -585,6 +853,21 @@
     display: flex;
     flex-direction: column;
     gap: 22px;
+  }
+
+  .upload-shell.with-pdf-preview {
+    max-width: 1140px;
+  }
+
+  .upload-workspace {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+
+  .upload-workspace.with-pdf {
+    grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
   }
 
   .upload-hero {
@@ -831,6 +1114,13 @@
     text-decoration: underline;
   }
 
+  .session-isolation-note {
+    margin: 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
   /* Stage 1B: Balanced Review Grid */
   .review-shell {
     display: flex;
@@ -838,8 +1128,7 @@
     gap: 18px;
   }
 
-  .review-header,
-  .bottom-nav {
+  .review-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
@@ -851,6 +1140,104 @@
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
+  }
+
+  .review-eyebrow-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .parse-mode-badge {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+
+  .toggle-resume-pill.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .review-workspace {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+
+  .review-workspace.with-resume {
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+  }
+
+  .resume-ref-panel {
+    position: sticky;
+    top: 76px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: calc(100vh - 96px);
+  }
+
+  .resume-ref-title-row,
+  .resume-ref-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .resume-ref-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .resume-ref-notice {
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    background: var(--warn-soft);
+    border: 1px solid var(--warn-border);
+    color: var(--warn);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .resume-ref-hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .pdf-preview-frame {
+    width: 100%;
+    height: 620px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    position: relative;
+    z-index: 1;
+    pointer-events: auto;
+  }
+
+  .raw-text-pre {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow: auto;
+    max-height: 620px;
+    user-select: text;
   }
 
   .balanced-grid {
@@ -879,12 +1266,41 @@
     gap: 8px;
   }
 
+  .chip-section-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
   .chip-section-head {
     font-size: 11.5px;
     font-weight: 600;
     color: var(--ink-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;
+  }
+
+  .clean-chips-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink-secondary);
+    border-radius: var(--radius-sm);
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .clean-chips-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .proj-summary-input {
+    resize: vertical;
+    min-height: 54px;
+    line-height: 1.4;
+    font-size: 13px;
   }
 
   .chip-scroll {
@@ -955,6 +1371,24 @@
     display: grid;
     grid-template-columns: 0.7fr 1.3fr auto;
     gap: 8px;
+  }
+
+  @media (max-width: 1024px) {
+    .upload-workspace.with-pdf,
+    .review-workspace.with-resume {
+      grid-template-columns: 1fr;
+    }
+
+    .resume-ref-panel {
+      position: static;
+      max-height: none;
+    }
+
+    .pdf-preview-frame,
+    .raw-text-pre {
+      height: 440px;
+      max-height: 440px;
+    }
   }
 
   @media (max-width: 860px) {

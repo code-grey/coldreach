@@ -1,0 +1,142 @@
+[
+  {
+    "id": "st_eval_plane",
+    "name": "Plane",
+    "domain": "plane.so",
+    "website_url": "https://plane.so",
+    "stage": "Series A",
+    "city": "Bengaluru",
+    "sector": "DevTools & Infra",
+    "stack": ["TypeScript", "React", "Next.js", "Python", "Django", "PostgreSQL", "Docker"],
+    "summary": "Open-source project management and issue tracking alternative built for fast software engineering teams.",
+    "source_url": "https://github.com/makeplane/plane",
+    "founders": [
+      {
+        "id": "f_eval_plane_vamsi",
+        "name": "Vamsi Kurama",
+        "role": "Co-Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "vamsi",
+        "education": "",
+        "past_companies": [],
+        "hooks": [
+          "Co-created Plane as an open-source extensible workspace for issues, cycles, and product roadmaps",
+          "Built makeplane/plane into one of India's fastest-growing open-source developer tools on GitHub"
+        ],
+        "email_pattern": "first@plane.so"
+      }
+    ]
+  },
+  {
+    "id": "st_eval_frappe",
+    "name": "Frappe",
+    "domain": "frappe.io",
+    "website_url": "https://frappe.io",
+    "stage": "Bootstrapped",
+    "city": "Mumbai",
+    "sector": "DevTools & Infra",
+    "stack": ["Python", "JavaScript", "MariaDB", "Redis", "Docker", "Linux"],
+    "summary": "Bootstrapped full-stack web framework and open-source ERPNext ecosystem built completely in public from Mumbai.",
+    "source_url": "https://github.com/frappe/frappe",
+    "founders": [
+      {
+        "id": "f_eval_frappe_rushabh",
+        "name": "Rushabh Mehta",
+        "role": "Founder",
+        "linkedin_url": "",
+        "github_handle": "rmehta",
+        "education": "",
+        "past_companies": [],
+        "hooks": [
+          "Created the open-source Frappe Framework and ERPNext completely bootstrapped over a decade",
+          "Pioneered batteries-included metadata-driven app development in Python and JavaScript"
+        ],
+        "email_pattern": "first@frappe.io"
+      }
+    ]
+  },
+  {
+    "id": "st_eval_dodo",
+    "name": "Dodo Payments",
+    "domain": "dodopayments.com",
+    "website_url": "https://dodopayments.com",
+    "stage": "Seed",
+    "city": "Bengaluru",
+    "sector": "DevTools & Infra",
+    "stack": ["Rust", "Go", "TypeScript", "PostgreSQL", "Kubernetes"],
+    "summary": "Developer-first global Merchant of Record and billing infrastructure helping Indian SaaS and AI products sell worldwide.",
+    "source_url": "https://github.com/dodopayments",
+    "founders": [
+      {
+        "id": "f_eval_dodo_ayush",
+        "name": "Ayush Agarwal",
+        "role": "Co-Founder & CPTO",
+        "linkedin_url": "",
+        "github_handle": "aagarwal1012",
+        "education": "",
+        "past_companies": [],
+        "hooks": [
+          "Built Dodo Payments' Merchant of Record billing and tax compliance infrastructure for global Indian SaaS exports",
+          "Shipped open-source SDKs and developer checkout primitives under github.com/dodopayments"
+        ],
+        "email_pattern": "first@dodopayments.com"
+      }
+    ]
+  },
+  {
+    "id": "st_eval_kombai",
+    "name": "Kombai",
+    "domain": "kombai.io",
+    "website_url": "https://kombai.com",
+    "stage": "Seed",
+    "city": "Bengaluru",
+    "sector": "AI Systems",
+    "stack": ["TypeScript", "React", "Python", "LLMs", "Tailwind CSS"],
+    "summary": "AI coding agent purpose-built for frontend UI engineering from Figma designs and complex design systems.",
+    "source_url": "https://github.com/kombai-io",
+    "founders": [
+      {
+        "id": "f_eval_kombai_abhijit",
+        "name": "Abhijit Bhole",
+        "role": "Co-Founder",
+        "linkedin_url": "",
+        "github_handle": "bholebababa",
+        "education": "",
+        "past_companies": [],
+        "hooks": [
+          "Co-founded Kombai to automate production-quality React and CSS UI code generation via domain-specific AI models",
+          "Built ensemble deep-learning vision and frontend layout reasoning pipelines for complex design files"
+        ],
+        "email_pattern": "first@kombai.io"
+      }
+    ]
+  },
+  {
+    "id": "st_eval_neysa",
+    "name": "Neysa",
+    "domain": "neysa.ai",
+    "website_url": "https://neysa.ai",
+    "stage": "Series A",
+    "city": "Mumbai",
+    "sector": "AI Systems",
+    "stack": ["CUDA", "Kubernetes", "Python", "Linux", "Prometheus"],
+    "summary": "AI acceleration cloud and sovereign GPU infrastructure platform built for enterprise training and inference workloads in India.",
+    "source_url": "https://neysa.ai",
+    "founders": [
+      {
+        "id": "f_eval_neysa_sharad",
+        "name": "Sharad Sanghi",
+        "role": "Founder & CEO",
+        "linkedin_url": "",
+        "github_handle": "",
+        "education": "IIT Bombay",
+        "past_companies": ["Netmagic"],
+        "hooks": [
+          "Founded Neysa to build India's dedicated GPU acceleration cloud and managed AI infrastructure fabric",
+          "Previously founded and scaled Netmagic into India's leading enterprise cloud and datacenter operator"
+        ],
+        "email_pattern": "first@neysa.ai"
+      }
+    ]
+  }
+]

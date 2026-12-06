@@ -25,6 +25,8 @@
   let lint = $state<LintResult | null>(null);
 
   let tone = $state<DraftRecord['tone']>('direct_technical');
+  let draftLength = $state<'compact' | 'standard'>('standard');
+  let templateMeta = $state<{ index: number; count: number } | null>(null);
   let regenVariant = $state(0);
   let subject = $state('');
   let body = $state('');
@@ -51,24 +53,45 @@
     { id: 'short_3liner', label: 'Short 3-Liner', desc: 'Ultra-concise 3-sentence pitch' },
   ];
 
+  let studioCtrl: AbortController | null = null;
+  let studioGen = 0;
+
   $effect(() => {
     const id = founderId;
     if (!id) return;
+    founder = null;
+    startup = null;
+    draft = null;
+    subject = '';
+    body = '';
+    sharedFacts = [];
+    lint = null;
+    templateMeta = null;
+    dirty = false;
+    priorOutreach = [];
     errorMsg = '';
     statusMsg = '';
     previewModal = null;
     nudgeModal = false;
     regenVariant = 0;
     void loadOrGenerate(id);
+    return () => {
+      studioCtrl?.abort();
+    };
   });
 
   async function loadOrGenerate(id: string) {
+    studioCtrl?.abort();
+    const ctrl = new AbortController();
+    studioCtrl = ctrl;
+    const gen = ++studioGen;
     generating = true;
     try {
       const [info, outreachRes] = await Promise.all([
-        api.getFounder(id),
-        api.listOutreach().catch(() => ({ items: [] as OutreachItem[] })),
+        api.getFounder(id, ctrl.signal),
+        api.listOutreach('', ctrl.signal).catch(() => ({ items: [] as OutreachItem[] })),
       ]);
+      if (ctrl.signal.aborted || gen !== studioGen || founderId !== id) return;
       founder = info.founder;
       startup = info.startup;
       priorOutreach = outreachRes.items.filter((it) => it.founder_id === id);
@@ -76,47 +99,76 @@
       if (info.existing_draft) {
         draft = info.existing_draft;
         tone = info.existing_draft.tone || 'direct_technical';
+        draftLength = info.existing_draft.length || (info.existing_draft.body.trim().split(/\s+/).length <= 75 ? 'compact' : 'standard');
         subject = info.existing_draft.subject;
         body = info.existing_draft.body;
         dirty = false;
-        sharedFacts = [
-          ...(info.founder.hooks[0] ? [`Hook: ${info.founder.hooks[0]}`] : []),
-          ...(info.match?.reasons.map((r) => `Signal: ${r.label}`) ?? []),
-        ];
-        // Run server re-lint cleanly so lint metrics match saved text
-        const relint = await api.updateDraft(info.existing_draft.id, subject, body);
-        lint = relint.lint;
+        sharedFacts = info.shared_facts && info.shared_facts.length > 0
+          ? info.shared_facts
+          : [
+              ...(info.founder.hooks[0] ? [`Hook: ${info.founder.hooks[0]}`] : []),
+              ...(info.match?.reasons.map((r) => `Signal: ${r.label}`) ?? []),
+            ];
+        lint = info.existing_draft_lint || null;
       } else {
-        await regenerate(id, tone);
+        await regenerate(id, tone, 0, draftLength, ctrl, gen);
       }
     } catch (e) {
+      if (ctrl.signal.aborted || gen !== studioGen) return;
       errorMsg = e instanceof Error ? e.message : 'Failed to prepare draft';
     } finally {
-      generating = false;
+      if (gen === studioGen) generating = false;
     }
   }
 
-  async function regenerate(targetId = founderId, selectedTone = tone, variant = regenVariant) {
+  async function regenerate(
+    targetId = founderId,
+    selectedTone = tone,
+    variant = regenVariant,
+    selectedLength = draftLength,
+    existingCtrl?: AbortController,
+    existingGen?: number,
+  ) {
     if (!targetId) return;
+    let ctrl = existingCtrl;
+    let gen = existingGen;
+    if (!ctrl || gen === undefined) {
+      studioCtrl?.abort();
+      ctrl = new AbortController();
+      studioCtrl = ctrl;
+      gen = ++studioGen;
+    }
     generating = true;
     errorMsg = '';
     statusMsg = '';
     try {
-      const res = await api.generateDraft(targetId, selectedTone, variant);
+      const res = await api.generateDraft(targetId, selectedTone, variant, selectedLength, ctrl.signal);
+      if (ctrl.signal.aborted || gen !== studioGen || founderId !== targetId) return;
       draft = res.draft;
       tone = res.draft.tone;
+      draftLength = res.length || res.draft.length || selectedLength;
+      if (res.template_index && res.template_count) {
+        templateMeta = { index: res.template_index, count: res.template_count };
+      } else {
+        templateMeta = null;
+      }
       subject = res.draft.subject;
       body = res.draft.body;
       sharedFacts = res.shared_facts;
       lint = res.lint;
       dirty = false;
-      statusMsg = variant > 0
-        ? `Regenerated angle #${variant + 1} (${res.draft.generation_mode}).`
-        : `Generated via ${res.draft.generation_mode} mode.`;
+      if (res.draft.generation_mode === 'ollama') {
+        statusMsg = `Ollama Live (${draftLength} · angle #${variant + 1}).`;
+      } else if (res.template_index && res.template_count) {
+        statusMsg = `Template #${res.template_index} of ${res.template_count} (${draftLength} · fallback).`;
+      } else {
+        statusMsg = `Generated via ${res.draft.generation_mode} mode.`;
+      }
     } catch (e) {
+      if (ctrl.signal.aborted || gen !== studioGen) return;
       errorMsg = e instanceof Error ? e.message : 'Failed to generate draft';
     } finally {
-      generating = false;
+      if (gen === studioGen) generating = false;
     }
   }
 
@@ -171,11 +223,41 @@
     }
   }
 
+  const bannedClientTerms = [
+    'passionate',
+    'innovative',
+    'synergy',
+    'delve',
+    'thrilled',
+    'excited to apply',
+    'cutting-edge',
+    'game-changing',
+    'rockstar',
+    'leverage',
+  ];
   let liveWords = $derived(
     body.trim() ? body.trim().split(/\s+/).length : 0,
   );
+  let liveBannedHits = $derived.by(() => {
+    if (!dirty && lint) return lint.banned_hits;
+    const text = `${subject} ${body}`.toLowerCase();
+    return bannedClientTerms.filter((t) => text.includes(t));
+  });
+  let liveLintOK = $derived.by(() => {
+    if (!dirty && lint) return lint.ok;
+    return liveWords > 0 && liveWords <= 120 && liveBannedHits.length === 0 && subject.trim().length > 0;
+  });
   let meterPct = $derived(Math.min(100, Math.round((liveWords / 120) * 100)));
 </script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape') {
+      if (nudgeModal) nudgeModal = false;
+      if (previewModal) previewModal = null;
+    }
+  }}
+/>
 
 <section class="page">
   <div class="header-row">
@@ -210,11 +292,11 @@
               type="button"
               class="tone-btn"
               class:active={tone === opt.id}
-              disabled={generating}
+              disabled={generating || sending}
               onclick={() => {
                 tone = opt.id;
                 regenVariant = 0;
-                void regenerate(founderId, opt.id, 0);
+                void regenerate(founderId, opt.id, 0, draftLength);
               }}
             >
               <span class="tone-name">{opt.label}</span>
@@ -222,25 +304,56 @@
             </button>
           {/each}
         </div>
+
+        <div class="length-row">
+          <span class="field-label length-lbl">Length</span>
+          <div class="length-pills" role="group" aria-label="Draft length">
+            <button
+              type="button"
+              class="length-pill"
+              class:active={draftLength === 'compact'}
+              disabled={generating || sending}
+              onclick={() => {
+                draftLength = 'compact';
+                void regenerate(founderId, tone, regenVariant, 'compact');
+              }}
+            >
+              Compact (~55w)
+            </button>
+            <button
+              type="button"
+              class="length-pill"
+              class:active={draftLength === 'standard'}
+              disabled={generating || sending}
+              onclick={() => {
+                draftLength = 'standard';
+                void regenerate(founderId, tone, regenVariant, 'standard');
+              }}
+            >
+              Standard (~95w)
+            </button>
+          </div>
+        </div>
+
         <button
           type="button"
           class="btn"
-          disabled={generating || !founderId}
+          disabled={generating || sending || !founderId}
           onclick={() => {
             regenVariant += 1;
-            void regenerate(founderId, tone, regenVariant);
+            void regenerate(founderId, tone, regenVariant, draftLength);
           }}
         >
-          {generating ? 'Synthesizing...' : 'Regenerate Draft'}
+          {generating ? 'Synthesizing...' : templateMeta ? `Regenerate Draft (${templateMeta.index}/${templateMeta.count})` : 'Regenerate Draft'}
         </button>
       </div>
 
       <div class="card panel">
         <div class="panel-head">
           <h2>Draft Quality Linter</h2>
-          {#if lint}
-            <span class="pill pill-mono {lint.ok ? 'pill-ok' : 'pill-warn'}">
-              {lint.ok ? 'PASS' : 'NEEDS REVIEW'}
+          {#if lint || dirty}
+            <span class="pill pill-mono {liveLintOK ? 'pill-ok' : 'pill-warn'}">
+              {liveLintOK ? 'PASS' : 'NEEDS REVIEW'}
             </span>
           {/if}
         </div>
@@ -260,14 +373,14 @@
           </div>
         </div>
 
-        {#if lint}
+        {#if lint || dirty}
           <div class="lint-row">
             <span>Buzzword Scan</span>
-            {#if lint.banned_hits.length === 0}
+            {#if liveBannedHits.length === 0}
               <span class="pill pill-ok pill-mono">0 banned words</span>
             {:else}
               <span class="pill pill-danger pill-mono">
-                Hits: {lint.banned_hits.join(', ')}
+                Hits: {liveBannedHits.join(', ')}
               </span>
             {/if}
           </div>
@@ -310,6 +423,7 @@
           id="draft-subject"
           class="input"
           bind:value={subject}
+          disabled={generating || sending}
           oninput={() => (dirty = true)}
           placeholder="Email subject line"
         />
@@ -320,17 +434,23 @@
         <textarea
           id="draft-body"
           class="textarea body-textarea"
-          rows="12"
+          rows="11"
           bind:value={body}
+          disabled={generating || sending}
           oninput={() => (dirty = true)}
         ></textarea>
       </div>
+
+      <p class="human-touch-callout">
+        <strong>Friends don't let friends become a spam cannon.</strong>
+        ColdReach handles the boring detective work, but founders can smell an untouched template from three sprints away. Give this a 15-second read, tweak a line so it actually sounds like you, and then hit send.
+      </p>
 
       <div class="editor-actions">
         <button
           type="button"
           class="btn"
-          disabled={saving || !draft}
+          disabled={generating || saving || sending || !draft}
           onclick={saveEdits}
         >
           {saving ? 'Saving...' : dirty ? 'Save Edits & Re-Lint*' : 'Re-Lint Saved Draft'}
@@ -345,20 +465,21 @@
             class="input"
             type="email"
             bind:value={testRecipient}
+            disabled={generating || sending}
             placeholder="you@example.com"
           />
         </div>
         <button
           type="button"
           class="btn btn-primary send-btn"
-          disabled={sending || !draft}
+          disabled={generating || sending || !draft}
           onclick={handleSendClick}
         >
           {sending
             ? 'Sending...'
             : doctor?.smtp.configured
               ? 'Send Test via SMTP'
-              : 'Log Test & Preview MIME'}
+              : 'Generate Safe Test Preview'}
         </button>
       </div>
     </div>
@@ -426,7 +547,7 @@
 
       {#if previewModal.outreach.delivery_mode === 'smtp'}
         <div class="banner banner-ok">
-          Sent RFC-5322 email via configured SMTP relay (<strong>{doctor?.smtp.host}</strong>). Check
+          Sent RFC-5322 email via configured SMTP relay. Check
           Mailpit (<code class="mono">:8025</code>) if running via Docker Compose.
         </div>
       {:else}
@@ -543,6 +664,41 @@
     color: var(--ink-muted);
   }
 
+  .length-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .length-lbl {
+    margin: 0;
+  }
+
+  .length-pills {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 3px;
+  }
+
+  .length-pill {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .length-pill.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
   .meter-wrap {
     display: flex;
     flex-direction: column;
@@ -614,7 +770,22 @@
   .body-textarea {
     resize: vertical;
     line-height: 1.55;
-    min-height: 250px;
+    min-height: 230px;
+  }
+
+  .human-touch-callout {
+    margin: 0;
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .human-touch-callout strong {
+    color: var(--ink);
   }
 
   .editor-actions {

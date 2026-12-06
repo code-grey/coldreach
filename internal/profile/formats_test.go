@@ -55,7 +55,7 @@ Technologies: Docker, Kubernetes, OpenTelemetry, ClickHouse, Linux`
 			t.Fatalf("ParseBBoxLayout: %v", err)
 		}
 		p := DeterministicParse(txt, ParseOverrides{})
-		assertCore(t, "Deedy", p, "ANANYA VERMA", "ananya@iiit.ac.in", 1, 1, []string{"Python", "FastAPI", "PostgreSQL", "RAG", "React"})
+		assertCore(t, "Deedy", p, "Ananya Verma", "ananya@iiit.ac.in", 1, 1, []string{"Python", "FastAPI", "PostgreSQL", "RAG", "React"})
 	})
 
 	t.Run("3_AwesomeCV_RenderCV", func(t *testing.T) {
@@ -123,7 +123,7 @@ POSITIONS OF RESPONSIBILITY
 Coordinator, WebOps Club, IIT Madras`
 
 		p := DeterministicParse(raw, ParseOverrides{})
-		assertCore(t, "IIT/NIT Placement", p, "KARTHIK NAIR", "karthik.nair@iitm.ac.in", 1, 2, []string{"Go", "Python", "PostgreSQL", "FastAPI"})
+		assertCore(t, "IIT/NIT Placement", p, "Karthik Nair", "karthik.nair@iitm.ac.in", 1, 2, []string{"Go", "Python", "PostgreSQL", "FastAPI"})
 		for _, s := range p.Skills {
 			if strings.Contains(s, "Coordinator") || strings.Contains(s, "WebOps") {
 				t.Fatalf("POSITIONS OF RESPONSIBILITY leaked into Skills: %v", p.Skills)
@@ -170,7 +170,7 @@ Skills: TypeScript, SvelteKit, Node.js, Python, FastAPI, PostgreSQL, LLM Agents`
 			t.Fatalf("ParseBBoxLayout: %v", err)
 		}
 		p := DeterministicParse(txt, ParseOverrides{})
-		assertCore(t, "FlowCV/Canva", p, "DIVYA SHETTY", "divya.shetty@vit.ac.in", 1, 1, []string{"Rust", "Go", "MQTT", "Embedded", "Linux"})
+		assertCore(t, "FlowCV/Canva", p, "Divya Shetty", "divya.shetty@vit.ac.in", 1, 1, []string{"Rust", "Go", "MQTT", "Embedded", "Linux"})
 	})
 }
 

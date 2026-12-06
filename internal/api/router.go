@@ -2,7 +2,9 @@ package api
 
 import (
 	"io/fs"
+	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 
@@ -26,11 +28,13 @@ func NewRouterWithFS(h *Handler, distFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/doctor", h.Doctor)
 
 	mux.HandleFunc("POST /api/profile/parse", h.ParseProfile)
+	mux.HandleFunc("POST /api/profile/upload", h.ParseProfile)
 	mux.HandleFunc("POST /api/profile/sample/{key}", h.LoadSampleProfile)
 	mux.HandleFunc("GET /api/profile/current", h.GetCurrentProfile)
 	mux.HandleFunc("PUT /api/profile/current", h.UpdateCurrentProfile)
 
 	mux.HandleFunc("GET /api/matches", h.ListMatches)
+	mux.HandleFunc("GET /api/startups", h.ListStartups)
 	mux.HandleFunc("GET /api/founders/{id}", h.GetFounder)
 	mux.HandleFunc("POST /api/founders/{id}/verify", h.VerifyFounder)
 
@@ -71,7 +75,40 @@ func NewRouterWithFS(h *Handler, distFS fs.FS) http.Handler {
 		serveIndexHTML(w, distFS)
 	})
 
-	return mux
+	return mutationOriginGuard(mux)
+}
+
+func mutationOriginGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			if strings.EqualFold(r.Header.Get("Sec-Fetch-Site"), "cross-site") {
+				writeError(w, http.StatusForbidden, "cross-origin mutation blocked")
+				return
+			}
+			if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && r.Host != "" {
+				if u, err := url.Parse(origin); err == nil && u.Host != "" {
+					reqHost := r.Host
+					if h, _, splitErr := net.SplitHostPort(reqHost); splitErr == nil {
+						reqHost = h
+					}
+					if !strings.EqualFold(u.Hostname(), reqHost) {
+						writeError(w, http.StatusForbidden, "origin mismatch")
+						return
+					}
+				}
+			}
+			ct := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
+			if ct != "" {
+				isMultipartUpload := (r.URL.Path == "/api/profile/parse" || r.URL.Path == "/api/profile/upload") && strings.HasPrefix(ct, "multipart/form-data")
+				if !isMultipartUpload && !strings.HasPrefix(ct, "application/json") {
+					writeError(w, http.StatusUnsupportedMediaType, "expected application/json")
+					return
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func serveIndexHTML(w http.ResponseWriter, distFS fs.FS) {

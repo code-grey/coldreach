@@ -122,7 +122,7 @@
           onOpenTracker={() => (activeScreen = 'tracker')}
         />
       </div>
-    {:else if activeScreen === 'matches' && profile}
+    {:else if activeScreen === 'matches'}
       <div class="stage-enter">
         <MatchList
           {profile}
@@ -135,8 +135,11 @@
             activeScreen = 'draft';
           }}
           onEditProfile={() => {
-            onboardingStage = 'review';
+            onboardingStage = profile ? 'review' : 'upload';
             activeScreen = 'onboarding';
+          }}
+          onProfileLoaded={(p) => {
+            profile = p;
           }}
         />
       </div>

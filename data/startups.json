@@ -4,7 +4,7 @@
     "name": "SigNoz",
     "domain": "signoz.io",
     "website_url": "https://signoz.io",
-    "stage": "Seed / Growth",
+    "stage": "Series A",
     "city": "Bengaluru / San Francisco",
     "sector": "DevTools & Infra",
     "stack": ["Go", "ClickHouse", "OpenTelemetry", "React", "TypeScript", "Docker", "Kubernetes"],
@@ -30,7 +30,7 @@
         "name": "Ankit Nayan",
         "role": "Co-Founder & CTO",
         "linkedin_url": "",
-        "github_handle": "",
+        "github_handle": "ankitnayan",
         "education": "IIT Delhi",
         "past_companies": ["Citi", "TapDiscover", "Giift"],
         "hooks": [
@@ -184,7 +184,7 @@
         "name": "Vishnu Mohandas",
         "role": "Founder & CEO",
         "linkedin_url": "",
-        "github_handle": "",
+        "github_handle": "vishnukvmd",
         "education": "BIT Mesra",
         "past_companies": ["Google", "Zeta", "Directi"],
         "hooks": [
@@ -212,7 +212,7 @@
         "name": "Abhishek Nayak",
         "role": "Co-Founder & CEO",
         "linkedin_url": "",
-        "github_handle": "",
+        "github_handle": "areyabhishek",
         "education": "BITS Pilani",
         "past_companies": ["Razorpay", "Ezetap", "Bloomberg", "Accel"],
         "hooks": [
@@ -268,7 +268,7 @@
         "name": "Navaneeth Padanna Kalathil",
         "role": "Founder & CEO",
         "linkedin_url": "",
-        "github_handle": "",
+        "github_handle": "Navaneeth-pk",
         "education": "Self-taught Engineer",
         "past_companies": ["BigBinary", "Kawa Space", "Freshworks"],
         "hooks": [
@@ -408,8 +408,8 @@
         "name": "Rahul Jadhav",
         "role": "Co-Founder & CTO",
         "linkedin_url": "",
-        "github_handle": "",
-        "education": "Systems Engineering",
+        "github_handle": "nyrahul",
+        "education": "",
         "past_companies": ["AccuKnox", "Linux Foundation / CNCF"],
         "hooks": [
           "Created KubeArmor using eBPF and Linux Security Modules (AppArmor/SELinux/BPFLSM) for inline container enforcement",
@@ -639,7 +639,7 @@
     "sector": "AI Systems",
     "stack": ["Python", "C++", "CUDA", "TensorRT", "Kubernetes", "Docker", "Inference"],
     "summary": "High-performance AI inference engine and MLOps stack compiling and serving LLMs and vision models with lower GPU overhead.",
-    "source_url": "https://github.com/Simplismart",
+    "source_url": "https://github.com/simpli-smart",
     "founders": [
       {
         "id": "f_simplismart_amritanshu",
@@ -652,6 +652,20 @@
         "hooks": [
           "Built custom model compilation and GPU scheduling pipelines at Simplismart after shipping ML systems at Google AI",
           "Delivers fast cold-starts and high-throughput quantized inference on multi-cloud Kubernetes GPU clusters"
+        ],
+        "email_pattern": "first@simplismart.ai"
+      },
+      {
+        "id": "f_simplismart_devansh",
+        "name": "Devansh Ghatak",
+        "role": "Co-Founder & CTO",
+        "linkedin_url": "",
+        "github_handle": "ghatakdevansh",
+        "education": "BITS Pilani",
+        "past_companies": ["Google"],
+        "hooks": [
+          "Architected Simplismart's proprietary GPU inference orchestration engine cutting enterprise GenAI latency and infra costs by up to 40%",
+          "Led PyTorch 2.0 and TensorRT-LLM / NVIDIA Dynamo inference optimization work across Bengaluru's AI infra ecosystem"
         ],
         "email_pattern": "first@simplismart.ai"
       }

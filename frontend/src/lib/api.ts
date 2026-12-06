@@ -16,6 +16,7 @@ export interface Profile {
   interests: string[];
   target_roles: string[];
   raw_text: string;
+  parse_mode?: 'ollama' | 'heuristic' | string;
   updated_at?: string;
 }
 
@@ -47,6 +48,7 @@ export interface Founder {
   mx_provider: string;
   spf_present: boolean;
   dmarc_present: boolean;
+  verified_at?: string;
 }
 
 export interface MatchReason {
@@ -62,15 +64,45 @@ export interface MatchResult {
   reasons: MatchReason[];
 }
 
+export interface TraceStep {
+  stage: string;
+  status: string;
+  detail: string;
+  duration_ms: number;
+}
+
 export interface VerifyResult {
   domain: string;
   mx_provider: string;
   mx_hosts: string[];
   spf: boolean;
   dmarc: boolean;
+  tlsrpt?: boolean;
   patterns: string[];
+  discovered_email?: string;
+  pattern_source?: string;
+  inferred_format?: string;
+  gravatar_hit?: string;
+  wkd_hit?: string;
+  proton_hit?: string;
+  openpgp_hit?: string;
+  hn_emails?: string[];
+  metadata_emails?: string[];
   smtp_probe: string;
   confidence: string;
+  cached?: boolean;
+  verified_at?: string;
+  trace?: TraceStep[];
+}
+
+export interface VerifierStats {
+  enabled: boolean;
+  status: 'sweeping' | 'idle_fresh' | 'disabled' | string;
+  verified_count: number;
+  total_count: number;
+  pacing_sec: number;
+  last_swept_founder?: string;
+  last_run_at?: string;
 }
 
 export interface DraftRecord {
@@ -80,6 +112,7 @@ export interface DraftRecord {
   match_score: number;
   match_reasons: MatchReason[];
   tone: 'direct_technical' | 'warm_peer' | 'short_3liner';
+  length?: 'compact' | 'standard';
   subject: string;
   body: string;
   generation_mode: string;
@@ -115,16 +148,16 @@ export interface DoctorReport {
   pdftotext: boolean;
   sqlite_wal: boolean;
   ollama: {
+    configured?: boolean;
     reachable: boolean;
-    url: string;
     model: string;
   };
   smtp: {
     configured: boolean;
-    host: string;
   };
   port_25_open: boolean;
   inference_mode: 'ollama' | 'fallback';
+  background_verifier?: VerifierStats;
 }
 
 export class ApiError extends Error {
@@ -135,15 +168,48 @@ export class ApiError extends Error {
   }
 }
 
+const SESSION_STORAGE_KEY = 'coldreach_session_id';
+let inMemorySessionID = '';
+
+function createRandomSessionID(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `sess-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getSessionID(): string {
+  try {
+    const existing = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9._-]{8,64}$/.test(existing)) {
+      return existing;
+    }
+    const created = createRandomSessionID();
+    window.localStorage.setItem(SESSION_STORAGE_KEY, created);
+    return created;
+  } catch {
+    if (!inMemorySessionID) {
+      inMemorySessionID = createRandomSessionID();
+    }
+    return inMemorySessionID;
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const headers = new Headers(init?.headers);
+  headers.set('X-Session-ID', getSessionID());
+  const res = await fetch(url, { ...init, headers });
   const text = await res.text();
   let data: unknown = null;
   if (text) {
     try {
       data = JSON.parse(text);
     } catch {
-      throw new ApiError(res.status, text || `HTTP ${res.status}`);
+      const ct = res.headers.get('content-type') || '';
+      const msg =
+        ct.includes('text/html') || text.trimStart().startsWith('<')
+          ? `Server error (HTTP ${res.status})`
+          : text;
+      throw new ApiError(res.status, msg || `HTTP ${res.status}`);
     }
   }
   if (!res.ok) {
@@ -175,7 +241,7 @@ export const api = {
     }),
 
   parseProfilePDF: (form: FormData) =>
-    request<Profile>('/api/profile/parse', {
+    request<Profile>('/api/profile/upload', {
       method: 'POST',
       body: form,
     }),
@@ -187,40 +253,55 @@ export const api = {
       body: JSON.stringify(profile),
     }),
 
-  listMatches: (sector = '', q = '') => {
+  listMatches: (sector = '', q = '', signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (sector) params.set('sector', sector);
     if (q) params.set('q', q);
     const qs = params.toString();
-    return request<{ profile_id: number; matches: MatchResult[] }>(
+    return request<{ profile_id: number; matches: MatchResult[]; verifier_stats?: VerifierStats }>(
       `/api/matches${qs ? `?${qs}` : ''}`,
+      { signal },
     );
   },
 
-  getFounder: (id: string) =>
+  getFounder: (id: string, signal?: AbortSignal) =>
     request<{
       founder: Founder;
       startup: Startup;
       match: MatchResult | null;
       existing_draft: DraftRecord | null;
-    }>(`/api/founders/${encodeURIComponent(id)}`),
+      existing_draft_lint?: LintResult | null;
+      shared_facts?: string[];
+    }>(`/api/founders/${encodeURIComponent(id)}`, { signal }),
 
-  verifyFounder: (id: string, deepProbe = false) =>
+  verifyFounder: (id: string, deepProbe = false, force = false, signal?: AbortSignal) =>
     request<VerifyResult>(`/api/founders/${encodeURIComponent(id)}/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deep_probe: deepProbe }),
+      body: JSON.stringify({ deep_probe: deepProbe, force }),
+      signal,
     }),
 
-  generateDraft: (founderId: string, tone: DraftRecord['tone'], variant = 0) =>
-    request<{ draft: DraftRecord; shared_facts: string[]; lint: LintResult }>(
-      '/api/drafts/generate',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ founder_id: founderId, tone, variant }),
-      },
-    ),
+  generateDraft: (
+    founderId: string,
+    tone: DraftRecord['tone'],
+    variant = 0,
+    length: 'compact' | 'standard' = 'standard',
+    signal?: AbortSignal,
+  ) =>
+    request<{
+      draft: DraftRecord;
+      shared_facts: string[];
+      lint: LintResult;
+      length?: 'compact' | 'standard';
+      template_index?: number;
+      template_count?: number;
+    }>('/api/drafts/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ founder_id: founderId, tone, length, variant }),
+      signal,
+    }),
 
   updateDraft: (draftId: number, subject: string, body: string) =>
     request<{ draft: DraftRecord; lint: LintResult }>(`/api/drafts/${draftId}`, {
@@ -239,9 +320,9 @@ export const api = {
       },
     ),
 
-  listOutreach: (status = '') => {
+  listOutreach: (status = '', signal?: AbortSignal) => {
     const qs = status ? `?status=${encodeURIComponent(status)}` : '';
-    return request<{ items: OutreachItem[] }>(`/api/outreach${qs}`);
+    return request<{ items: OutreachItem[] }>(`/api/outreach${qs}`, { signal });
   },
 
   updateOutreach: (

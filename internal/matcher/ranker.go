@@ -37,8 +37,12 @@ type Founder struct {
 	EmailPattern    string   `json:"email_pattern"`
 	EmailConfidence string   `json:"email_confidence"`
 	MXProvider      string   `json:"mx_provider"`
-	SPFPresent      bool     `json:"spf_present"`
-	DMARCPresent    bool     `json:"dmarc_present"`
+	SPFPresent       bool     `json:"spf_present"`
+	DMARCPresent     bool     `json:"dmarc_present"`
+	DiscoveredEmail  string   `json:"discovered_email,omitempty"`
+	DiscoveredSource string   `json:"discovered_source,omitempty"`
+	ConfirmedFormat  string   `json:"confirmed_format,omitempty"`
+	VerifiedAt       string   `json:"verified_at,omitempty"`
 }
 
 // Candidate pairs a founder with their startup.
@@ -63,7 +67,7 @@ type MatchResult struct {
 }
 
 var (
-	tokenRegex = regexp.MustCompile(`[a-z0-9+#]+`)
+	tokenRegex  = regexp.MustCompile(`[a-z0-9][a-z0-9.+#]*|[+#]+`)
 	aiRoleRegex = regexp.MustCompile(`(?:^|[^a-z0-9])ai(?:$|[^a-z0-9])`)
 	stopWords  = map[string]bool{
 		"and": true, "the": true, "for": true, "with": true, "into": true,
@@ -130,24 +134,26 @@ func Rank(prof profile.Profile, candidates []Candidate) []MatchResult {
 	results := make([]MatchResult, 0, len(candidates))
 	for i, c := range candidates {
 		reasons := make([]MatchReason, 0, 5)
-		detScore := 0.0
+		detPts := 0
 
 		// 1. Skill / stack overlap (up to 42 pts of the 65 deterministic budget).
 		matchedStack := findStackOverlap(candSkills, c.Startup.Stack)
 		if len(matchedStack) > 0 {
-			stackWeight := math.Min(42.0, float64(len(matchedStack))*10.5)
-			detScore += stackWeight
-			label := strings.Join(matchedStack, " + ") + " overlap"
-			reasons = append(reasons, MatchReason{
-				Category: "stack",
-				Label:    label,
-				Weight:   int(math.Round(stackWeight)),
-			})
+			stackPts := int(math.Round(math.Min(42.0, float64(len(matchedStack))*10.5)))
+			if stackPts > 0 {
+				detPts += stackPts
+				label := strings.Join(matchedStack, " + ") + " overlap"
+				reasons = append(reasons, MatchReason{
+					Category: "stack",
+					Label:    label,
+					Weight:   stackPts,
+				})
+			}
 		}
 
 		// 2. Sector / interest alignment (up to 11 pts).
 		if sectorMatched, sectorLabel := matchSector(candInterests, c.Startup); sectorMatched {
-			detScore += 11.0
+			detPts += 11
 			reasons = append(reasons, MatchReason{
 				Category: "sector",
 				Label:    sectorLabel,
@@ -157,7 +163,7 @@ func Rank(prof profile.Profile, candidates []Candidate) []MatchResult {
 
 		// 3. Target-role alignment (up to 7 pts).
 		if roleMatched, roleLabel := matchTargetRole(candRoles, c.Startup); roleMatched {
-			detScore += 7.0
+			detPts += 7
 			reasons = append(reasons, MatchReason{
 				Category: "role",
 				Label:    roleLabel,
@@ -167,7 +173,7 @@ func Rank(prof profile.Profile, candidates []Candidate) []MatchResult {
 
 		// 4. Builder / open-source signal (up to 5 pts).
 		if ossMatched, ossLabel := matchBuilderSignal(prof, c); ossMatched {
-			detScore += 5.0
+			detPts += 5
 			reasons = append(reasons, MatchReason{
 				Category: "oss",
 				Label:    ossLabel,
@@ -178,22 +184,27 @@ func Rank(prof profile.Profile, candidates []Candidate) []MatchResult {
 		// 5. Pure-Go TF-IDF cosine similarity (35% weight).
 		candVec := tfidfVector(candDocs[i], idf)
 		cos := cosineSimilarity(profVec, candVec)
-		tfidfWeight := math.Min(35.0, cos*75.0)
-		if tfidfWeight >= 8.0 || (len(reasons) == 0 && tfidfWeight >= 1.0) {
+		semanticPts := int(math.Round(math.Min(35.0, cos*75.0)))
+		if detPts+semanticPts > 100 {
+			semanticPts = 100 - detPts
+		}
+		if semanticPts > 0 {
 			reasons = append(reasons, MatchReason{
 				Category: "semantic",
 				Label:    "Project & product narrative fit",
-				Weight:   int(math.Round(tfidfWeight)),
+				Weight:   semanticPts,
 			})
 		}
 
-		total := int(math.Round(math.Min(100.0, math.Max(0.0, detScore+tfidfWeight))))
-		if total > 0 && len(reasons) == 0 {
-			reasons = append(reasons, MatchReason{
-				Category: "semantic",
-				Label:    "General engineering background overlap",
-				Weight:   total,
-			})
+		total := 0
+		for _, r := range reasons {
+			total += r.Weight
+		}
+		if total > 100 {
+			total = 100
+		}
+		if total < 0 {
+			total = 0
 		}
 
 		sort.SliceStable(reasons, func(a, b int) bool {
@@ -268,7 +279,7 @@ func matchSector(candInterests []string, st Startup) (bool, string) {
 		if strings.Contains(interest, "infra") && strings.Contains(stSector, "devtools") {
 			return true, "DevTools & Infra alignment"
 		}
-		if strings.Contains(interest, "ai") && strings.Contains(stSector, "ai systems") {
+		if (aiRoleRegex.MatchString(interest) || strings.Contains(interest, "llm") || strings.Contains(interest, "machine learning")) && strings.Contains(stSector, "ai systems") {
 			return true, "AI Systems alignment"
 		}
 		if (strings.Contains(interest, "deeptech") || strings.Contains(interest, "data") || strings.Contains(interest, "robotics")) && strings.Contains(stSector, "deeptech") {
@@ -278,23 +289,38 @@ func matchSector(candInterests []string, st Startup) (bool, string) {
 	return false, ""
 }
 
+func hasStackToken(stack []string, targets ...string) bool {
+	set := make(map[string]bool, len(stack))
+	for _, s := range stack {
+		set[normalizeToken(s)] = true
+		for _, part := range tokenize(s) {
+			set[part] = true
+		}
+	}
+	for _, t := range targets {
+		if set[normalizeToken(t)] {
+			return true
+		}
+	}
+	return false
+}
+
 func matchTargetRole(candRoles string, st Startup) (bool, string) {
 	if candRoles == "" {
 		return false, ""
 	}
-	stackStr := strings.ToLower(strings.Join(st.Stack, " "))
 	sectorStr := strings.ToLower(st.Sector)
 
 	isSystemsRole := strings.Contains(candRoles, "system") || strings.Contains(candRoles, "backend") || strings.Contains(candRoles, "infra") || strings.Contains(candRoles, "security") || strings.Contains(candRoles, "embedded")
 	isSystemsStartup := strings.Contains(sectorStr, "devtools") || strings.Contains(sectorStr, "cybersecurity") || strings.Contains(sectorStr, "deeptech") ||
-		strings.Contains(stackStr, "ebpf") || strings.Contains(stackStr, "kubernetes") || strings.Contains(stackStr, "c++") || strings.Contains(stackStr, "rust")
+		hasStackToken(st.Stack, "ebpf", "kubernetes", "c++", "rust")
 
-	if isSystemsRole && isSystemsStartup && (strings.Contains(stackStr, "go") || strings.Contains(stackStr, "ebpf") || strings.Contains(stackStr, "c++") || strings.Contains(stackStr, "kubernetes") || strings.Contains(stackStr, "security")) {
+	if isSystemsRole && isSystemsStartup && hasStackToken(st.Stack, "go", "ebpf", "c++", "kubernetes", "security", "rust") {
 		return true, "Systems / Backend role fit"
 	}
 
 	isFullstackRole := strings.Contains(candRoles, "full-stack") || strings.Contains(candRoles, "fullstack") || strings.Contains(candRoles, "frontend") || strings.Contains(candRoles, "product") || aiRoleRegex.MatchString(candRoles)
-	isFullstackStartup := strings.Contains(sectorStr, "ai systems") || strings.Contains(stackStr, "typescript") || strings.Contains(stackStr, "react") || strings.Contains(stackStr, "fastapi") || strings.Contains(stackStr, "llm")
+	isFullstackStartup := strings.Contains(sectorStr, "ai systems") || hasStackToken(st.Stack, "typescript", "react", "fastapi", "llms")
 
 	if isFullstackRole && isFullstackStartup {
 		return true, "Full-Stack / AI product fit"
@@ -349,7 +375,9 @@ func buildProfileDoc(p profile.Profile) string {
 		b.WriteString(strings.Join(proj.Tech, " "))
 		b.WriteByte(' ')
 	}
-	b.WriteString(p.RawText)
+	if len(p.Skills) == 0 && len(p.Projects) == 0 {
+		b.WriteString(p.RawText)
+	}
 	return b.String()
 }
 
@@ -372,14 +400,23 @@ func buildCandidateDoc(c Candidate) string {
 func tokenize(text string) []string {
 	raw := tokenRegex.FindAllString(strings.ToLower(text), -1)
 	out := make([]string, 0, len(raw))
+	var filteredRaw []string
 	for _, tok := range raw {
+		tok = strings.Trim(tok, ".")
 		if len(tok) < 2 && tok != "c" {
 			continue
 		}
 		if stopWords[tok] {
 			continue
 		}
+		filteredRaw = append(filteredRaw, tok)
 		out = append(out, normalizeToken(tok))
+	}
+	for i := 0; i+1 < len(filteredRaw); i++ {
+		bigram := filteredRaw[i] + " " + filteredRaw[i+1]
+		if mapped, ok := aliasMap[bigram]; ok {
+			out = append(out, mapped)
+		}
 	}
 	return out
 }

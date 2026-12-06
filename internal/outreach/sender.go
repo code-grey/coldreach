@@ -63,7 +63,7 @@ type Sender struct {
 // ValidateTestRecipient verifies email syntax and rejects any domain present in startups.
 func ValidateTestRecipient(rawEmail string, blockedDomains []string) (string, error) {
 	trimmed := strings.TrimSpace(rawEmail)
-	if trimmed == "" {
+	if trimmed == "" || strings.ContainsAny(trimmed, "\r\n") {
 		return "", ErrInvalidRecipient
 	}
 	parsed, err := mail.ParseAddress(trimmed)
@@ -71,16 +71,35 @@ func ValidateTestRecipient(rawEmail string, blockedDomains []string) (string, er
 		return "", ErrInvalidRecipient
 	}
 	addr := strings.ToLower(strings.TrimSpace(parsed.Address))
-	if strings.ContainsAny(addr, "\r\n") {
+	// Disallow quoted-local-part unquoting tricks (e.g. "a?cc=founder@startup.com"@example.com),
+	// separators, whitespace, and non-ASCII characters (blocks Unicode homograph domains).
+	if strings.ContainsAny(addr, "\r\n \t\"<>\\,;?#&=") || strings.Count(addr, "@") != 1 {
 		return "", ErrInvalidRecipient
 	}
-	at := strings.LastIndex(addr, "@")
+	for i := 0; i < len(addr); i++ {
+		if addr[i] < 0x21 || addr[i] > 0x7e {
+			return "", ErrInvalidRecipient
+		}
+	}
+	at := strings.IndexByte(addr, '@')
 	if at <= 0 || at >= len(addr)-1 {
 		return "", ErrInvalidRecipient
 	}
+	local := addr[:at]
 	domain := strings.TrimSuffix(addr[at+1:], ".")
-	if domain == "" || !strings.Contains(domain, ".") || strings.Contains(domain, "..") {
+	if local == "" || domain == "" || !strings.Contains(domain, ".") || strings.Contains(domain, "..") {
 		return "", ErrInvalidRecipient
+	}
+	for _, seg := range strings.Split(domain, ".") {
+		if seg == "" || strings.HasPrefix(seg, "-") || strings.HasSuffix(seg, "-") {
+			return "", ErrInvalidRecipient
+		}
+		for i := 0; i < len(seg); i++ {
+			c := seg[i]
+			if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+				return "", ErrInvalidRecipient
+			}
+		}
 	}
 
 	for _, blocked := range blockedDomains {
@@ -92,7 +111,7 @@ func ValidateTestRecipient(rawEmail string, blockedDomains []string) (string, er
 			return "", fmt.Errorf("%w (%s)", ErrDomainSafetyLocked, b)
 		}
 	}
-	return addr, nil
+	return local + "@" + domain, nil
 }
 
 // Send checks the hard safety lock, renders RFC-5322 MIME + mailto URL,
@@ -103,22 +122,30 @@ func (s Sender) Send(ctx context.Context, req SendRequest) (SendResult, error) {
 		return SendResult{}, err
 	}
 
-	from := strings.NewReplacer("\r", "", "\n", "").Replace(strings.TrimSpace(s.SMTPFrom))
-	if from == "" {
-		from = "coldreach@localhost"
+	fromHeader := strings.NewReplacer("\r", "", "\n", "").Replace(strings.TrimSpace(s.SMTPFrom))
+	envelopeFrom := fromHeader
+	if fromHeader == "" {
+		fromHeader = "coldreach@localhost"
+		envelopeFrom = "coldreach@localhost"
+	} else if parsedFrom, err := mail.ParseAddress(fromHeader); err == nil && parsedFrom.Address != "" {
+		envelopeFrom = strings.TrimSpace(parsedFrom.Address)
 	}
 
-	mimeMsg := BuildMIMEMessage(from, recipient, req.Subject, req.Body, time.Now().UTC())
+	mimeMsg := BuildMIMEMessage(fromHeader, recipient, req.Subject, req.Body, time.Now().UTC())
 	mailto := BuildMailtoURL(recipient, req.Subject, req.Body)
 
 	mode := "preview_only"
 	if strings.TrimSpace(s.SMTPHost) != "" {
+		host := strings.TrimSpace(s.SMTPHost)
+		if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+			host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+		}
 		port := strings.TrimSpace(s.SMTPPort)
 		if port == "" {
 			port = "1025"
 		}
-		addr := net.JoinHostPort(strings.TrimSpace(s.SMTPHost), port)
-		if err := sendSMTPWithTimeout(ctx, addr, strings.TrimSpace(s.SMTPHost), from, recipient, []byte(mimeMsg)); err != nil {
+		addr := net.JoinHostPort(host, port)
+		if err := sendSMTPWithTimeout(ctx, addr, host, envelopeFrom, recipient, []byte(mimeMsg)); err != nil {
 			return SendResult{}, fmt.Errorf("smtp send failed: %w", err)
 		}
 		mode = "smtp"
@@ -135,14 +162,18 @@ func (s Sender) Send(ctx context.Context, req SendRequest) (SendResult, error) {
 
 // BuildMIMEMessage constructs an RFC-5322 plain-text message.
 func BuildMIMEMessage(from, to, subject, body string, now time.Time) string {
+	cleanAddr := strings.NewReplacer("\r", "", "\n", "")
+	cleanFrom := cleanAddr.Replace(strings.TrimSpace(from))
+	cleanTo := cleanAddr.Replace(strings.TrimSpace(to))
 	cleanSubject := strings.NewReplacer("\r", "", "\n", " ").Replace(strings.TrimSpace(subject))
 	cleanBody := strings.ReplaceAll(strings.TrimSpace(body), "\r\n", "\n")
+	cleanBody = strings.ReplaceAll(cleanBody, "\r", "\n")
 	cleanBody = strings.ReplaceAll(cleanBody, "\n", "\r\n")
 
 	return fmt.Sprintf(
 		"From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n",
-		from,
-		to,
+		cleanFrom,
+		cleanTo,
 		cleanSubject,
 		now.Format(time.RFC1123Z),
 		cleanBody,
@@ -155,7 +186,13 @@ func BuildMailtoURL(to, subject, body string) string {
 	q.Set("subject", strings.TrimSpace(subject))
 	q.Set("body", strings.TrimSpace(body))
 	encoded := strings.ReplaceAll(q.Encode(), "+", "%20")
-	return fmt.Sprintf("mailto:%s?%s", to, encoded)
+
+	cleanTo := strings.NewReplacer("\r", "", "\n", "").Replace(strings.TrimSpace(to))
+	escapedTo := url.PathEscape(cleanTo)
+	if at := strings.IndexByte(cleanTo, '@'); at > 0 && strings.Count(cleanTo, "@") == 1 {
+		escapedTo = url.PathEscape(cleanTo[:at]) + "@" + cleanTo[at+1:]
+	}
+	return fmt.Sprintf("mailto:%s?%s", escapedTo, encoded)
 }
 
 func sendSMTPWithTimeout(ctx context.Context, addr, host, from, to string, msg []byte) error {

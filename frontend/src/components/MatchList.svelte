@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { api, type MatchResult, type Profile } from '../lib/api';
+  import { api, type MatchResult, type Profile, type VerifierStats } from '../lib/api';
 
   interface Props {
-    profile: Profile;
+    profile: Profile | null;
     onSelectFounder: (founderId: string) => void;
     onQuickDraft: (founderId: string) => void;
     onEditProfile: () => void;
+    onProfileLoaded?: (prof: Profile) => void;
   }
 
-  let { profile, onSelectFounder, onQuickDraft, onEditProfile }: Props = $props();
+  let { profile, onSelectFounder, onQuickDraft, onEditProfile, onProfileLoaded }: Props = $props();
 
   const sectors = ['', 'DevTools & Infra', 'Cybersecurity', 'AI Systems', 'DeepTech/Data'];
   const sectorColors: Record<string, string> = {
@@ -20,56 +21,91 @@
 
   let selectedSector = $state('');
   let searchQuery = $state('');
+  let showAnalytics = $state(false);
+  let expandedReasons = $state<Record<string, boolean>>({});
+  let expandedStack = $state<Record<string, boolean>>({});
   let allMatches = $state<MatchResult[]>([]);
   let matches = $state<MatchResult[]>([]);
+  let verifierStats = $state<VerifierStats | null>(null);
   let loading = $state(false);
   let errorMsg = $state('');
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let matchesCtrl: AbortController | null = null;
+  let matchesGen = 0;
 
-  async function fetchOverview(profileKey: string) {
+  let sampleLoading = $state<'systems' | 'fullstack' | ''>('');
+
+  async function quickLoadSample(key: 'systems' | 'fullstack') {
+    sampleLoading = key;
+    errorMsg = '';
     try {
-      const res = await api.listMatches('', '');
-      if (profileKey === `${profile.id}:${profile.updated_at || ''}`) {
-        allMatches = res.matches;
-      }
-    } catch {
-      // Non-blocking overview fetch
+      const prof = await api.loadSampleProfile(key);
+      onProfileLoaded?.(prof);
+    } catch (e) {
+      errorMsg = e instanceof Error ? e.message : 'Failed to load demo persona';
+    } finally {
+      sampleLoading = '';
     }
   }
 
   async function fetchMatches(sector: string, q: string) {
+    if (!profile) {
+      matches = [];
+      allMatches = [];
+      return;
+    }
+    matchesCtrl?.abort();
+    const ctrl = new AbortController();
+    matchesCtrl = ctrl;
+    const gen = ++matchesGen;
     loading = true;
     errorMsg = '';
     try {
-      const res = await api.listMatches(sector, q);
-      matches = res.matches;
+      const [filteredRes, overviewRes] = await Promise.all([
+        api.listMatches(sector, q, ctrl.signal),
+        sector || q
+          ? api.listMatches('', '', ctrl.signal).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (ctrl.signal.aborted || gen !== matchesGen) return;
+      matches = filteredRes.matches;
+      if (filteredRes.verifier_stats) verifierStats = filteredRes.verifier_stats;
       if (!sector && !q) {
-        allMatches = res.matches;
+        allMatches = filteredRes.matches;
+      } else if (overviewRes) {
+        allMatches = overviewRes.matches;
+        if (overviewRes.verifier_stats) verifierStats = overviewRes.verifier_stats;
       }
     } catch (e) {
+      if (ctrl.signal.aborted || gen !== matchesGen) return;
       errorMsg = e instanceof Error ? e.message : 'Failed to load matches';
     } finally {
-      loading = false;
+      if (gen === matchesGen) {
+        loading = false;
+      }
     }
   }
 
   $effect(() => {
-    const pKey = `${profile.id}:${profile.updated_at || ''}`;
-    void fetchOverview(pKey);
-  });
-
-  $effect(() => {
+    if (!profile) {
+      matchesCtrl?.abort();
+      matches = [];
+      allMatches = [];
+      return;
+    }
     void profile.id;
     void profile.updated_at;
     const sec = selectedSector;
     const q = searchQuery;
     if (debounceTimer) clearTimeout(debounceTimer);
+    const delay = !sec && !q ? 0 : 100;
     debounceTimer = setTimeout(() => {
       void fetchMatches(sec, q);
-    }, 100);
+    }, delay);
     return () => {
       if (debounceTimer) clearTimeout(debounceTimer);
+      matchesCtrl?.abort();
     };
   });
 
@@ -101,9 +137,9 @@
   });
 
   let topBars = $derived(matches.slice(0, 6));
-  let strongCount = $derived(matches.filter((m) => m.score >= 65).length);
+  let strongCount = $derived(allMatches.filter((m) => m.score >= 65).length);
   let avgTop5 = $derived.by(() => {
-    const slice = matches.slice(0, 5);
+    const slice = allMatches.slice(0, 5);
     if (slice.length === 0) return 0;
     return Math.round(slice.reduce((acc, m) => acc + m.score, 0) / slice.length);
   });
@@ -116,6 +152,42 @@
     if (score >= 40) return 'score-mid';
     return 'score-low';
   }
+
+  function discoveryBadge(m: MatchResult): { label: string; cls: string } {
+    switch (m.founder.email_confidence) {
+      case 'verified_crypto_https':
+      case 'verified_openpgp_https':
+        return { label: 'Crypto Verified', cls: 'pill-ok' };
+      case 'verified_smtp_deliverable':
+        return { label: 'SMTP Verified', cls: 'pill-ok' };
+      case 'discovered_direct':
+      case 'discovered_github_commit':
+      case 'discovered_hn_public':
+        return { label: 'Direct Verified', cls: 'pill-ok' };
+      case 'verified_gravatar_https':
+        return { label: 'Gravatar HTTPS', cls: 'pill-ok' };
+      case 'pattern_confirmed_mx':
+        return { label: 'Pattern Confirmed', cls: 'pill-ok' };
+      case 'mx_inferred_pattern':
+      case 'mx_verified_pattern':
+      case 'smtp_verified':
+        return { label: 'MX Verified Pattern', cls: 'pill-accent' };
+      case 'unverified_no_mx':
+        return { label: 'No MX', cls: '' };
+    }
+    if (m.founder.mx_provider && m.founder.mx_provider !== 'None') {
+      return { label: 'MX Verified Pattern', cls: 'pill-accent' };
+    }
+    return { label: 'Pending Sweep', cls: '' };
+  }
+
+  function toggleReasons(id: string) {
+    expandedReasons = { ...expandedReasons, [id]: !expandedReasons[id] };
+  }
+
+  function toggleStack(id: string) {
+    expandedStack = { ...expandedStack, [id]: !expandedStack[id] };
+  }
 </script>
 
 <section class="page">
@@ -124,131 +196,205 @@
       <span class="eyebrow">02 / HYBRID MATCHER · 65% OVERLAP + 35% TF-IDF</span>
       <h1>Find the right startup founders</h1>
       <p class="lead">
-        Ranked for <strong>{profile.name}</strong> · {profile.headline}
+        {#if profile}
+          Ranked for <strong>{profile.name}</strong> · {profile.headline}
+        {:else}
+          Upload your resume or pick a 1-click demo persona to rank 30 Indian tech startups.
+        {/if}
       </p>
     </div>
-    <button type="button" class="btn" onclick={onEditProfile}>← Previous: Fact Chips</button>
+    <button type="button" class="btn" onclick={onEditProfile}>
+      {profile ? '← Previous: Fact Chips' : '← Upload Resume / CV'}
+    </button>
   </div>
 
+  {#if !profile}
+    <div class="card fresh-session-card">
+      <div class="fresh-copy">
+        <h2>Fresh session ready</h2>
+        <p class="sub">
+          This browser session doesn't have an active resume yet. Pick a 1-click demo persona to explore matches immediately, or upload your own CV.
+        </p>
+      </div>
+      <div class="fresh-actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          disabled={sampleLoading !== ''}
+          onclick={() => quickLoadSample('systems')}
+        >
+          {sampleLoading === 'systems' ? 'Loading...' : 'Load Systems Intern Persona'}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          disabled={sampleLoading !== ''}
+          onclick={() => quickLoadSample('fullstack')}
+        >
+          {sampleLoading === 'fullstack' ? 'Loading...' : 'Load Full-Stack / AI Persona'}
+        </button>
+        <button type="button" class="btn" onclick={onEditProfile}>
+          Upload PDF / Paste CV →
+        </button>
+      </div>
+    </div>
+  {:else}
+
   {#if allMatches.length > 0}
-    <div class="analytics-grid">
-      <!-- Card 1: Sector Breakdown Donut -->
-      <div class="card viz-card">
-        <div class="viz-head">
-          <span class="viz-title">Sector Breakdown</span>
-          {#if selectedSector}
-            <button type="button" class="clear-link" onclick={() => (selectedSector = '')}>
-              Reset filter
-            </button>
-          {:else}
-            <span class="viz-hint">Click slice to filter</span>
-          {/if}
-        </div>
-        <div class="donut-wrap">
-          <svg viewBox="0 0 100 100" class="donut-svg" aria-label="Matched founders by sector">
-            <circle cx="50" cy="50" r="38" fill="none" stroke="var(--border)" stroke-width="11" />
-            {#each sectorSegments as seg}
-              {#if seg.count > 0}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="38"
-                  fill="none"
-                  stroke={seg.color}
-                  stroke-width={selectedSector === seg.sector ? '14' : '11'}
-                  stroke-dasharray={seg.dasharray}
-                  stroke-dashoffset={seg.dashoffset}
-                  transform="rotate(-90 50 50)"
-                  class="donut-slice"
-                  class:dimmed={selectedSector !== '' && selectedSector !== seg.sector}
-                  role="button"
-                  tabindex="0"
+    <div class="card summary-bar">
+      <div class="summary-stats mono">
+        <span><strong>{allMatches.length}</strong> Founders</span>
+        <span class="dot">·</span>
+        <span>Avg Top-5: <strong>{avgTop5}%</strong></span>
+        <span class="dot">·</span>
+        <span><strong>{strongCount}</strong> Strong Fits</span>
+        <span class="dot">·</span>
+        <span><strong>{verifiedMXCount}</strong> MX Verified</span>
+        {#if verifierStats && verifierStats.enabled}
+          <span class="dot">·</span>
+          <span class="sweeper-status">
+            Background Verifier:
+            <strong>
+              {verifierStats.status === 'idle_fresh'
+                ? `${verifierStats.verified_count}/${verifierStats.total_count} fresh (1/${verifierStats.pacing_sec}s)`
+                : `Sweeping ${verifierStats.verified_count}/${verifierStats.total_count} · 1/${verifierStats.pacing_sec}s`}
+            </strong>
+          </span>
+        {/if}
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm analytics-toggle"
+        aria-expanded={showAnalytics}
+        onclick={() => (showAnalytics = !showAnalytics)}
+      >
+        {showAnalytics ? 'Hide Analytics ▴' : 'Show Analytics ▾'}
+      </button>
+    </div>
+
+    {#if showAnalytics}
+      <div class="analytics-grid">
+        <!-- Card 1: Sector Breakdown Donut -->
+        <div class="card viz-card">
+          <div class="viz-head">
+            <span class="viz-title">Sector Breakdown</span>
+            {#if selectedSector}
+              <button type="button" class="clear-link" onclick={() => (selectedSector = '')}>
+                Reset filter
+              </button>
+            {:else}
+              <span class="viz-hint">Click slice to filter</span>
+            {/if}
+          </div>
+          <div class="donut-wrap">
+            <svg viewBox="0 0 100 100" class="donut-svg" aria-label="Matched founders by sector">
+              <circle cx="50" cy="50" r="38" fill="none" stroke="var(--border)" stroke-width="11" />
+              {#each sectorSegments as seg}
+                {#if seg.count > 0}
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="38"
+                    fill="none"
+                    stroke={seg.color}
+                    stroke-width={selectedSector === seg.sector ? '14' : '11'}
+                    stroke-dasharray={seg.dasharray}
+                    stroke-dashoffset={seg.dashoffset}
+                    transform="rotate(-90 50 50)"
+                    class="donut-slice"
+                    class:dimmed={selectedSector !== '' && selectedSector !== seg.sector}
+                    role="button"
+                    tabindex="0"
+                    aria-label={`Filter by ${seg.sector} (${seg.count})`}
+                    aria-pressed={selectedSector === seg.sector}
+                    onclick={() =>
+                      (selectedSector = selectedSector === seg.sector ? '' : seg.sector)}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectedSector = selectedSector === seg.sector ? '' : seg.sector;
+                      }
+                    }}
+                  />
+                {/if}
+              {/each}
+              <text x="50" y="48" text-anchor="middle" class="donut-num mono">
+                {matches.length}
+              </text>
+              <text x="50" y="61" text-anchor="middle" class="donut-lbl">FOUNDERS</text>
+            </svg>
+
+            <div class="legend-list">
+              {#each sectorSegments as seg}
+                <button
+                  type="button"
+                  class="legend-row"
+                  class:active={selectedSector === seg.sector}
                   onclick={() =>
                     (selectedSector = selectedSector === seg.sector ? '' : seg.sector)}
-                  onkeydown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      selectedSector = selectedSector === seg.sector ? '' : seg.sector;
-                    }
-                  }}
-                />
-              {/if}
-            {/each}
-            <text x="50" y="48" text-anchor="middle" class="donut-num mono">
-              {matches.length}
-            </text>
-            <text x="50" y="61" text-anchor="middle" class="donut-lbl">FOUNDERS</text>
-          </svg>
+                >
+                  <span class="swatch" style={`background:${seg.color}`}></span>
+                  <span class="leg-name">{seg.sector}</span>
+                  <span class="mono leg-count">{seg.count}</span>
+                </button>
+              {/each}
+            </div>
+          </div>
+        </div>
 
-          <div class="legend-list">
-            {#each sectorSegments as seg}
+        <!-- Card 2: Top Match Scores Bar Chart (Click to jump straight to dossier) -->
+        <div class="card viz-card">
+          <div class="viz-head">
+            <span class="viz-title">Top Match Leaderboard</span>
+            <span class="viz-hint">Click bar to inspect dossier</span>
+          </div>
+          <div class="bars-list">
+            {#each topBars as m}
               <button
                 type="button"
-                class="legend-row"
-                class:active={selectedSector === seg.sector}
-                onclick={() =>
-                  (selectedSector = selectedSector === seg.sector ? '' : seg.sector)}
+                class="bar-row"
+                onclick={() => onSelectFounder(m.founder.id)}
+                title={`Open ${m.founder.name} (${m.startup.name})`}
               >
-                <span class="swatch" style={`background:${seg.color}`}></span>
-                <span class="leg-name">{seg.sector}</span>
-                <span class="mono leg-count">{seg.count}</span>
+                <span class="bar-label">{m.startup.name}</span>
+                <span class="bar-track">
+                  <span
+                    class="bar-fill"
+                    style={`width:${Math.max(m.score, 6)}%; background:${sectorColors[m.startup.sector] || 'var(--accent)'}`}
+                  ></span>
+                </span>
+                <span class="mono bar-val">{m.score}%</span>
               </button>
             {/each}
           </div>
         </div>
-      </div>
 
-      <!-- Card 2: Top Match Scores Bar Chart (Click to jump straight to dossier) -->
-      <div class="card viz-card">
-        <div class="viz-head">
-          <span class="viz-title">Top Match Leaderboard</span>
-          <span class="viz-hint">Click bar to inspect dossier</span>
-        </div>
-        <div class="bars-list">
-          {#each topBars as m}
-            <button
-              type="button"
-              class="bar-row"
-              onclick={() => onSelectFounder(m.founder.id)}
-              title={`Open ${m.founder.name} (${m.startup.name})`}
-            >
-              <span class="bar-label">{m.startup.name}</span>
-              <span class="bar-track">
-                <span
-                  class="bar-fill"
-                  style={`width:${Math.max(m.score, 6)}%; background:${sectorColors[m.startup.sector] || 'var(--accent)'}`}
-                ></span>
-              </span>
-              <span class="mono bar-val">{m.score}%</span>
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      <!-- Card 3: Quick Signal KPIs -->
-      <div class="card viz-card kpi-card">
-        <div class="viz-head">
-          <span class="viz-title">At a Glance</span>
-        </div>
-        <div class="kpi-grid">
-          <div class="kpi-box">
-            <span class="kpi-num mono">{avgTop5}%</span>
-            <span class="kpi-lbl">Avg Top-5 Score</span>
+        <!-- Card 3: Quick Signal KPIs -->
+        <div class="card viz-card kpi-card">
+          <div class="viz-head">
+            <span class="viz-title">At a Glance</span>
           </div>
-          <div class="kpi-box">
-            <span class="kpi-num mono">{strongCount}</span>
-            <span class="kpi-lbl">Strong Fits (65%+)</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-num mono">{verifiedMXCount}</span>
-            <span class="kpi-lbl">MX Verified</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-num mono">{profile.skills.length}</span>
-            <span class="kpi-lbl">Active Skills</span>
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-num mono">{avgTop5}%</span>
+              <span class="kpi-lbl">Avg Top-5 Score</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-num mono">{strongCount}</span>
+              <span class="kpi-lbl">Strong Fits (65%+)</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-num mono">{verifiedMXCount}</span>
+              <span class="kpi-lbl">MX Verified</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-num mono">{profile.skills.length}</span>
+              <span class="kpi-lbl">Active Skills</span>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    {/if}
   {/if}
 
   <div class="card toolbar">
@@ -256,6 +402,8 @@
       {#each sectors as sec}
         <button
           type="button"
+          role="tab"
+          aria-selected={selectedSector === sec}
           class="sector-btn"
           class:active={selectedSector === sec}
           onclick={() => (selectedSector = sec)}
@@ -292,6 +440,11 @@
 
     <div class="match-list">
       {#each matches as m (m.founder.id)}
+        {@const badge = discoveryBadge(m)}
+        {@const visibleReasons = expandedReasons[m.founder.id] ? m.reasons : m.reasons.slice(0, 3)}
+        {@const hiddenReasonCount = Math.max(0, m.reasons.length - 3)}
+        {@const visibleStack = expandedStack[m.founder.id] ? m.startup.stack : m.startup.stack.slice(0, 5)}
+        {@const hiddenStackCount = Math.max(0, m.startup.stack.length - 5)}
         <article class="card match-card">
           <div class="score-col">
             <div class="score-badge mono {scoreTone(m.score)}">
@@ -312,6 +465,7 @@
                 <span class="pill">{m.startup.stage}</span>
                 <span class="pill">{m.startup.city}</span>
                 <span class="pill pill-accent">{m.startup.sector}</span>
+                <span class="pill {badge.cls}">{badge.label}</span>
               </div>
             </div>
 
@@ -322,21 +476,41 @@
               {#if m.reasons.length === 0}
                 <span class="pill">General domain profile</span>
               {:else}
-                {#each m.reasons as r}
+                {#each visibleReasons as r}
                   <span class="pill pill-ok">
                     {r.label}
                     <span class="mono">+{r.weight}</span>
                   </span>
                 {/each}
+                {#if hiddenReasonCount > 0}
+                  <button
+                    type="button"
+                    class="pill pill-more"
+                    title={m.reasons
+                      .slice(3)
+                      .map((r) => `${r.label} (+${r.weight})`)
+                      .join(' · ')}
+                    onclick={() => toggleReasons(m.founder.id)}
+                  >
+                    {expandedReasons[m.founder.id] ? 'Show less' : `+${hiddenReasonCount} more`}
+                  </button>
+                {/if}
               {/if}
             </div>
 
             <div class="stack-row">
-              {#each m.startup.stack as tag}
+              {#each visibleStack as tag}
                 <span class="pill pill-mono">{tag}</span>
               {/each}
-              {#if m.founder.mx_provider}
-                <span class="pill pill-mono pill-ok">MX: {m.founder.mx_provider}</span>
+              {#if hiddenStackCount > 0}
+                <button
+                  type="button"
+                  class="pill pill-mono pill-more"
+                  title={m.startup.stack.slice(5).join(', ')}
+                  onclick={() => toggleStack(m.founder.id)}
+                >
+                  {expandedStack[m.founder.id] ? 'Less' : `+${hiddenStackCount}`}
+                </button>
               {/if}
             </div>
           </div>
@@ -360,6 +534,7 @@
         </article>
       {/each}
     </div>
+  {/if}
   {/if}
 </section>
 
@@ -388,6 +563,35 @@
   .lead {
     margin: 0;
     color: var(--ink-secondary);
+  }
+
+  /* Collapsible Analytics Summary Bar */
+  .summary-bar {
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .summary-stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+  .summary-stats strong {
+    color: var(--ink);
+  }
+  .summary-stats .dot {
+    color: var(--ink-muted);
+  }
+
+  .analytics-toggle {
+    white-space: nowrap;
   }
 
   /* At-a-glance Analytics Strip */
@@ -449,7 +653,12 @@
 
   .donut-slice {
     cursor: pointer;
+    outline: none;
     transition: stroke-width 0.15s ease, opacity 0.15s ease;
+  }
+  .donut-slice:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .donut-slice.dimmed {
     opacity: 0.28;
@@ -770,6 +979,17 @@
     color: var(--ink-muted);
   }
 
+  .pill-more {
+    cursor: pointer;
+    background: var(--surface-subtle);
+    border-color: var(--border-strong);
+    color: var(--ink-secondary);
+  }
+  .pill-more:hover {
+    color: var(--ink);
+    border-color: var(--accent-border);
+  }
+
   .action-col {
     display: flex;
     flex-direction: column;
@@ -781,6 +1001,26 @@
     padding: 36px 20px;
     text-align: center;
     color: var(--ink-secondary);
+  }
+
+  .fresh-session-card {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .fresh-copy h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+  }
+  .fresh-copy .sub {
+    margin: 0;
+    color: var(--ink-secondary);
+  }
+  .fresh-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   @media (max-width: 980px) {

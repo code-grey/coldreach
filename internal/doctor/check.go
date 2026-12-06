@@ -12,31 +12,32 @@ import (
 	"time"
 
 	"coldreach/internal/config"
+	"coldreach/internal/verifier"
 )
 
 var doctorHTTPClient = &http.Client{Timeout: 2 * time.Second}
 
-// OllamaStatus describes local Ollama availability.
+// OllamaStatus describes local Ollama availability (internal URL redacted).
 type OllamaStatus struct {
-	Reachable bool   `json:"reachable"`
-	URL       string `json:"url"`
-	Model     string `json:"model"`
+	Configured bool   `json:"configured"`
+	Reachable  bool   `json:"reachable"`
+	Model      string `json:"model"`
 }
 
-// SMTPStatus describes SMTP relay configuration.
+// SMTPStatus describes SMTP relay configuration (internal host redacted).
 type SMTPStatus struct {
-	Configured bool   `json:"configured"`
-	Host       string `json:"host"`
+	Configured bool `json:"configured"`
 }
 
 // Report captures runtime capability diagnostics for /api/doctor and --doctor.
 type Report struct {
-	PDFToText     bool         `json:"pdftotext"`
-	SQLiteWAL     bool         `json:"sqlite_wal"`
-	Ollama        OllamaStatus `json:"ollama"`
-	SMTP          SMTPStatus   `json:"smtp"`
-	Port25Open    bool         `json:"port_25_open"`
-	InferenceMode string       `json:"inference_mode"`
+	PDFToText          bool            `json:"pdftotext"`
+	SQLiteWAL          bool            `json:"sqlite_wal"`
+	Ollama             OllamaStatus    `json:"ollama"`
+	SMTP               SMTPStatus      `json:"smtp"`
+	Port25Open         bool            `json:"port_25_open"`
+	InferenceMode      string          `json:"inference_mode"`
+	BackgroundVerifier *verifier.Stats `json:"background_verifier,omitempty"`
 }
 
 // Check inspects local dependencies and optional runtime services.
@@ -84,13 +85,12 @@ func Check(ctx context.Context, cfg config.Config, db *sql.DB, probePort25 bool)
 		PDFToText: pdfErr == nil,
 		SQLiteWAL: walOK,
 		Ollama: OllamaStatus{
-			Reachable: ollamaOK,
-			URL:       cfg.OllamaURL,
-			Model:     cfg.OllamaModel,
+			Configured: strings.TrimSpace(cfg.OllamaURL) != "",
+			Reachable:  ollamaOK,
+			Model:      cfg.OllamaModel,
 		},
 		SMTP: SMTPStatus{
-			Configured: cfg.SMTPHost != "",
-			Host:       cfg.SMTPHost,
+			Configured: strings.TrimSpace(cfg.SMTPHost) != "",
 		},
 		Port25Open:    port25,
 		InferenceMode: mode,

@@ -38,7 +38,6 @@
   ];
 
   function isDisabled(id: Screen): boolean {
-    if (id === 'matches') return !hasProfile;
     if (id === 'profile') return !hasProfile || !hasFounder;
     if (id === 'draft') return !hasProfile || (!hasFounder && !hasDraft);
     return false;
@@ -49,6 +48,14 @@
     showDoctorModal = true;
   }
 </script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && showDoctorModal) {
+      showDoctorModal = false;
+    }
+  }}
+/>
 
 <header class="topnav">
   <div class="topnav-inner">
@@ -161,9 +168,24 @@
           <div class="diag-row">
             <span>SMTP Relay</span>
             <span class="pill pill-mono {doctor.smtp.configured ? 'pill-ok' : 'pill-accent'}">
-              {doctor.smtp.configured ? doctor.smtp.host : 'preview_only'}
+              {doctor.smtp.configured ? 'smtp configured' : 'preview_only'}
             </span>
           </div>
+          {#if doctor.background_verifier}
+            {@const bg = doctor.background_verifier}
+            <div class="diag-row">
+              <span>Background Verifier</span>
+              <span class="pill pill-mono {bg.status === 'idle_fresh' ? 'pill-ok' : bg.enabled ? 'pill-accent' : ''}">
+                {#if !bg.enabled}
+                  disabled
+                {:else if bg.status === 'idle_fresh'}
+                  {bg.verified_count}/{bg.total_count} fresh (1/{bg.pacing_sec}s)
+                {:else}
+                  sweeping {bg.verified_count}/{bg.total_count} · 1/{bg.pacing_sec}s
+                {/if}
+              </span>
+            </div>
+          {/if}
         </div>
       {:else}
         <p class="sub">Checking system capabilities...</p>
