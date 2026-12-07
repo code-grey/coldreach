@@ -1,6 +1,8 @@
 # ColdReach — Grounded Cold-Emailing for Indian Startups
 
-**Live Demo:** `[LIVE_DEMO_URL]` · **Methodology Doc:** `[METHODOLOGY_DOC_URL]` · **Engineering Log:** [DEVLOG.md](./DEVLOG.md)
+**Check out** [ColdReach](coldreach-production-ad749e44.up.railway.app) · 
+**Methodology Doc:** [Read my design decisions here](https://docs.google.com/document/d/1WB8F7YXyJMXNd3nXyhhvXUpSU_w26WCGZ063poYvXwo/edit?usp=sharing) · 
+**Engineering Log:** [DEVLOG.md](./DEVLOG.md)
 
 A frugal, zero-API-key, single-binary **Go + SQLite + embedded Svelte 5** cold-outreach workspace tailored for engineering candidates targeting Indian tech startups.
 
