@@ -1,6 +1,6 @@
 # ColdReach — Grounded Cold-Emailing for Indian Startups
 
-**Check out** [ColdReach](coldreach-production-ad749e44.up.railway.app) · 
+**Check out** [ColdReach](https://coldreach-production-ad749e44.up.railway.app) · 
 **Methodology Doc:** [Read my design decisions here](https://docs.google.com/document/d/1WB8F7YXyJMXNd3nXyhhvXUpSU_w26WCGZ063poYvXwo/edit?usp=sharing) · 
 **Engineering Log:** [DEVLOG.md](./DEVLOG.md)
 
